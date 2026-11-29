@@ -1,0 +1,586 @@
+# Spécification du MVP — Architecture Guardian
+
+> **Statut :** spécification de cadrage du Milestone 0. Aucune fonctionnalité n'est encore implémentée.
+> Les choix techniques sont marqués selon leur statut : **Validé**, **Validé sous réserve**, **À vérifier**, **En attente de décision**.
+
+---
+
+## 1. Objectif et périmètre
+
+Le MVP doit permettre à un architecte de :
+
+1. charger un workspace Structurizr DSL ;
+2. valider sa structure ;
+3. convertir le modèle en représentation C4 interne ;
+4. exécuter des règles de conformité déterministes ;
+5. produire un rapport JSON et HTML ;
+6. obtenir une analyse qualitative optionnelle via Claude ;
+7. comparer deux modèles de manière déterministe ;
+8. utiliser les mêmes fonctionnalités via REST, MCP et CLI ;
+9. exécuter les contrôles dans GitLab CI/CD.
+
+### Hors périmètre
+
+- Architecture Drift.
+- Agent IA autonome utilisant des outils MCP.
+- Persistance en base de données.
+- Détection sémantique complexe des changements.
+- Authentification des utilisateurs de l'API.
+
+---
+
+## 2. Acteurs et cas d'utilisation
+
+| Acteur | Cas d'utilisation |
+|---|---|
+| Architecte | Valider un modèle, consulter les violations, lire les recommandations |
+| Architecte | Comparer deux versions d'un modèle |
+| Développeur / CI | Exécuter les contrôles dans une pipeline |
+| Client MCP (Claude Code, IDE) | Charger, valider, analyser et comparer un modèle via des outils |
+| Administrateur | Configurer les règles, les racines autorisées et l'activation IA |
+
+---
+
+## 3. Exigences fonctionnelles
+
+### F1 — Chargement et validation Structurizr
+
+- Accepter un DSL inline ou une référence logique à un fichier `.dsl`.
+- Résoudre les références uniquement dans les racines allowlistées (`architecture/` par défaut).
+- Refuser les chemins absolus, la traversée `..`, les symlinks hors racine et les extensions non autorisées.
+- Exécuter l'outil officiel Structurizr :
+  - `validate -workspace <fichier>` ;
+  - `export -workspace <fichier> -format json -output <répertoire>`.
+- Exécuter sans shell, avec timeout et environnement minimal.
+- Nettoyer les fichiers temporaires.
+- Retourner une erreur structurée si le DSL est invalide.
+
+**Statut :** orientation validée ; exécution et compatibilité à vérifier au M2.
+
+### F2 — Modèle C4 interne
+
+- Convertir le JSON Structurizr en `ArchitectureModel`.
+- Conserver : personnes, systèmes, containers, composants, relations, technologies, tags, propriétés, vues.
+- Conserver la provenance : workspace logique, hash, version d'outil.
+- Ne pas exposer les types Structurizr au domaine.
+- Ne pas inventer de propriété absente.
+- Signaler les constructions non mappées sans les interpréter.
+
+### F3 — Moteur de règles déterministe
+
+- Charger les règles YAML.
+- Valider leur schéma avec Pydantic à la frontière.
+- Exécuter chaque règle sur le modèle interne.
+- Produire des résultats structurés.
+- Ne jamais appeler l'IA depuis le moteur.
+- Permettre l'ajout d'une instance de règle par YAML seul.
+- Permettre l'ajout d'un nouveau type via un évaluateur et un enregistrement, sans modifier l'orchestration.
+
+### F4 — Analyse IA optionnelle
+
+- Désactivée par défaut.
+- Activée par configuration explicite et clé API.
+- Appel unique structuré via le SDK Anthropic.
+- Modèle et effort **configurables** ; aucun choix définitif au M0.
+- Choix du modèle au M4 après comparaison qualité / latence / coût.
+- Aucun appel IA réel nécessaire pour développer ou tester les milestones M1 à M3.
+- Réponse validée par Pydantic.
+- Mode mock obligatoire pour les tests.
+- Aucun framework d'agents dans le MVP.
+- Résultats séparés des contrôles déterministes.
+- Traçabilité des findings et grounding.
+
+### F5 — Serveur MCP
+
+- Serveur autonome, indépendant de l'API REST.
+- Outils en lecture/analyse.
+- Handlers fins appelant les cas d'utilisation.
+- Schémas d'entrée/sortie explicites.
+- Annotations read-only.
+- Transports `stdio` et `streamable-http`.
+
+### F6 — API REST
+
+- Endpoints Pydantic, OpenAPI, erreurs centralisées.
+- Validation stricte des entrées.
+- Aucune logique métier dans les routers.
+- Refus des chemins non autorisés.
+- Réponses cohérentes et traçables.
+
+### F7 — CLI et reporting
+
+- Commandes : `validate`, `analyze`, `report`, `compare`, `rules`.
+- Rapport JSON canonique.
+- Rapport HTML dérivé, auto-échappé, sans ressource externe.
+- Codes de sortie adaptés à la CI.
+
+### F8 — Comparaison déterministe
+
+- Comparer deux modèles C4 chargés.
+- Privilégier les identifiants stables (`architecture.id`, puis identifiant Structurizr).
+- Utiliser une clé naturelle en repli.
+- Détecter les renommages comme des modifications lorsqu'un identifiant stable existe.
+- Exposer les paires ambiguës dans `possible_renames` plutôt que de les classer automatiquement.
+- Identifier éléments ajoutés, supprimés, modifiés.
+- Identifier relations ajoutées, supprimées, modifiées.
+- Aucune IA, aucune analyse sémantique.
+- Cas d'utilisation unique réutilisé par REST, MCP et CLI.
+
+### F9 — GitLab CI/CD
+
+- Lint, tests, validation, rapport.
+- Analyse IA optionnelle.
+- Artifacts JSON/HTML.
+- Quality gate.
+- Aucun secret dans les logs ou artifacts.
+- Validation locale possible avant l'intégration distante.
+
+---
+
+## 4. Conventions de modélisation pour les règles
+
+Les règles s'appuient sur des tags et propriétés explicites. Ces conventions sont volontairement simples et documentées ; une information absente produit `INCONCLUSIVE` lorsque la règle ne peut pas conclure.
+
+| Convention | Valeur | Usage |
+|---|---|---|
+| Tag `api` | Élément exposant une API | SEC-001 |
+| Tag `database` | Élément de stockage | DB-001, ARCH-002 |
+| Tag `frontend` | Interface utilisateur | ARCH-002 |
+| Tag `external-system` | Système externe | Documentation / règles futures |
+| Propriété `security.authentication` | `OIDC`, `OAuth2`, `JWT`, `mTLS`, `API_KEY`, etc. | SEC-001 |
+| Propriété de relation `protocol` | `HTTPS`, `GRPC`, `AMQP`, `JDBC`, etc. | API-001 |
+| Technologie Structurizr | Technologie déclarée de l'élément | DB-001 |
+
+Pour API-001, le protocole est lu en priorité dans la propriété `protocol` de la relation, puis dans le champ `technology`. Une valeur absente produit `INCONCLUSIVE`.
+
+---
+
+## 5. Catalogue de règles initial
+
+| ID | Nom | Catégorie | Sévérité | Comportement |
+|---|---|---|---|---|
+| **SEC-001** | Authentification déclarée | Sécurité | `HIGH` | Tout élément `api` doit déclarer `security.authentication`. Aucun élément `api` → `NOT_APPLICABLE`. Élément `api` sans déclaration → `FAIL`. |
+| **DB-001** | Technologies de base autorisées | Technologie | `HIGH` | Tout élément `database` doit utiliser PostgreSQL ou MariaDB. Technologie absente → `INCONCLUSIVE`. Technologie non autorisée → `FAIL`. Aucun élément `database` → `NOT_APPLICABLE`. |
+| **API-001** | Protocoles de communication autorisés | Communication | `MEDIUM` | Les relations container → container doivent utiliser un protocole autorisé (`HTTPS`, `GRPC`, `AMQP`, `JDBC`). Protocole absent → `INCONCLUSIVE`. Protocole non autorisé → `FAIL`. |
+| **ARCH-001** | Vues C4 obligatoires | Documentation | `MEDIUM` | Les vues `systemContext` et `container` doivent être présentes. Vue absente → `FAIL`. |
+| **ARCH-002** | Dépendances directes interdites | Dépendances | `HIGH` | Les relations directes correspondant à une paire source/destination interdite produisent `FAIL`. Sélecteurs absents du modèle → `NOT_APPLICABLE`. |
+
+### Statuts
+
+- `PASS` : règle évaluée et satisfaite.
+- `FAIL` : règle évaluée et violée.
+- `INCONCLUSIVE` : information nécessaire absente.
+- `NOT_APPLICABLE` : règle non applicable au modèle.
+- `ERROR` : erreur d'exécution ou de configuration.
+
+### Quality gate
+
+- Par défaut : seules les violations `CRITICAL` bloquent.
+- `HIGH` peut bloquer via `GUARDIAN_FAIL_ON=CRITICAL,HIGH`.
+- Les autres niveaux sont signalés.
+- Les erreurs `ERROR` font échouer le contrôle.
+
+---
+
+## 6. Format YAML des règles
+
+Chaque règle contient les métadonnées suivantes :
+
+```yaml
+version: "1"
+
+rules:
+  - id: DB-001
+    name: Technologies de base de données autorisées
+    description: Seules PostgreSQL et MariaDB sont autorisées pour les bases du système.
+    version: "1.0.0"
+    owner: architecture-governance
+    created_at: "2026-11-29"
+    updated_at: "2026-11-29"
+    standard_ref: "ADR-003 / Standard Data"
+    category: technology
+    type: allowed_database_technology
+    severity: HIGH
+    enabled: true
+    recommendation: "Remplacer la technologie par PostgreSQL ou MariaDB, ou documenter une dérogation."
+    params:
+      allowed:
+        - PostgreSQL
+        - MariaDB
+```
+
+### Règles de validation
+
+- `id` unique et immuable.
+- `version` sémantique.
+- `severity` dans l'énumération autorisée.
+- `type` connu du registre.
+- `params` validés par le schéma de l'évaluateur.
+- `enabled=false` : règle chargée mais non exécutée ; elle apparaît dans le catalogue.
+- Un type inconnu ou des paramètres invalides font échouer le chargement.
+
+---
+
+## 7. Contrat de l'analyse IA
+
+### 7.1 Entrée
+
+L'analyse reçoit :
+
+- le modèle C4 interne ;
+- les résultats déterministes ;
+- les métadonnées des règles et standards ;
+- le contexte applicatif fourni par l'utilisateur, si présent.
+
+Les descriptions et propriétés sont traitées comme des **données non fiables**. Les propriétés sensibles sont expurgées.
+
+### 7.2 Sortie structurée
+
+```json
+{
+  "summary": "Résumé de l'analyse",
+  "overall_assessment": "HEALTHY | NEEDS_ATTENTION | CRITICAL",
+  "findings": [
+    {
+      "title": "Couplage direct entre le frontend et la base",
+      "severity": "MEDIUM",
+      "description": "Description du constat ou de l'inférence",
+      "source": "MODEL_OBSERVATION | AI_INFERENCE",
+      "affected_components": [
+        {"id": "container:frontend", "name": "Frontend Web"}
+      ],
+      "affected_relationships": [
+        {
+          "source": "Frontend Web",
+          "destination": "Base de données",
+          "description": "Lecture directe"
+        }
+      ],
+      "related_rule_ids": ["ARCH-002"],
+      "evidence": [
+        {
+          "kind": "element | relationship | rule_result | view",
+          "ref": "container:frontend",
+          "field": "technology",
+          "value": "Vue.js"
+        }
+      ],
+      "recommendation": "Recommandation justifiée",
+      "confidence": 0.85
+    }
+  ],
+  "recommendations": ["Recommandation générale"],
+  "missing_information": ["Information absente du modèle"]
+}
+```
+
+### 7.3 Validation et grounding
+
+- La réponse est validée par un modèle Pydantic strict.
+- `confidence` est borné à `[0, 1]`.
+- `severity` et `overall_assessment` utilisent des énumérations.
+- Toute référence à un composant, une relation, une règle ou une vue est vérifiée contre le modèle et les résultats déterministes.
+- Une référence inconnue est retirée des champs `affected_*` et `evidence`, consignée dans `grounding_warnings`, et le finding est marqué `grounded=false`.
+- Un finding non ancré reste consultatif et ne doit jamais être présenté comme un fait.
+- Les findings IA ne sont jamais fusionnés avec les résultats déterministes.
+- L'IA ne peut pas modifier un statut de règle.
+
+### 7.4 Gestion des erreurs
+
+- Clé absente ou IA désactivée → analyse `SKIPPED` avec raison explicite.
+- Erreur d'authentification, rate limit, timeout, erreur serveur → analyse `FAILED`, rapport déterministe conservé.
+- Refus du modèle → analyse `REFUSED`.
+- `max_tokens` atteint → analyse `FAILED` avec message explicite.
+- Aucune clé, aucun prompt complet, aucune réponse complète dans les logs par défaut.
+
+---
+
+## 8. Contrat de comparaison
+
+### Principes
+
+- Comparaison structurelle et déterministe, sans IA et sans analyse sémantique.
+- Le même cas d'utilisation `CompareArchitectures` est utilisé par REST (`POST /compare`), MCP (`compare_architectures`) et la CLI (`compare`).
+- Les identifiants stables sont privilégiés pour éviter de transformer un renommage en suppression + création.
+- Aucune paire ambiguë n'est fusionnée silencieusement.
+
+### Identité des éléments
+
+Ordre de résolution :
+
+1. **Identifiant explicite** : propriété `architecture.id` sur l'élément. C'est la convention recommandée et la plus fiable.
+2. **Identifiant Structurizr** : identifiant présent dans le JSON exporté, utilisé seulement s'il existe dans les deux modèles et si le type d'élément correspond. Il est considéré comme un indice de stabilité, pas comme une garantie absolue entre deux exports.
+3. **Clé naturelle** : `(type, nom normalisé)`.
+4. **Renommage possible** : après appariement, si un élément supprimé et un élément ajouté ont le même type et le même parent, et qu'ils sont les seuls candidats de ce groupe, ils sont exposés dans `possible_renames` avec une confiance `LOW`. Ils ne sont pas comptés comme ajout/suppression certains.
+
+Normalisation des noms : Unicode NFC, trim, espaces multiples réduits, comparaison sensible à la casse par défaut.
+
+Champs comparés pour une modification : `name`, `description`, `technology`, `tags`, `properties`, `parent`. Les tags sont normalisés en minuscules et triés ; les propriétés sont triées par clé.
+
+### Identité des relations
+
+Ordre de résolution :
+
+1. **Identifiant explicite** : propriété `architecture.id` sur la relation.
+2. **Identifiant Structurizr** : identifiant présent dans les deux modèles.
+3. **Clé naturelle** : `(clé source, clé destination, description normalisée)`.
+4. **Renommage possible** : si une relation supprimée et une relation ajoutée ont la même source et la même destination, et qu'elles sont les seules candidates de ce groupe, elles sont exposées dans `possible_renames` avec une confiance `LOW`.
+
+Les descriptions de relations utilisent la même normalisation que les noms. Les tags et propriétés suivent les mêmes règles de normalisation que pour les éléments.
+
+Champs comparés pour une modification : `description`, `technology`, `tags`, `properties`, `source`, `destination`.
+
+Un renommage avec identifiant stable est donc une **modification**, pas une suppression + création.
+
+### Résultat
+
+```json
+{
+  "base": {"workspace": "v1.dsl", "hash": "..."},
+  "target": {"workspace": "v2.dsl", "hash": "..."},
+  "elements": {
+    "added": [],
+    "removed": [],
+    "modified": [
+      {
+        "key": "container:api",
+        "match_basis": "EXPLICIT_ID | STRUCTURIZR_ID | NATURAL_KEY",
+        "changes": [
+          {"field": "name", "before": "API", "after": "API Interventions"},
+          {"field": "technology", "before": "Flask", "after": "FastAPI"}
+        ]
+      }
+    ],
+    "possible_renames": [
+      {
+        "from": {"key": "container:old-name", "name": "Ancien nom"},
+        "to": {"key": "container:new-name", "name": "Nouveau nom"},
+        "confidence": "LOW",
+        "reason": "same_type_same_parent_unique_candidate"
+      }
+    ]
+  },
+  "relationships": {
+    "added": [],
+    "removed": [],
+    "modified": [],
+    "possible_renames": []
+  },
+  "summary": {
+    "elements_added": 0,
+    "elements_removed": 0,
+    "elements_modified": 0,
+    "elements_possible_renames": 0,
+    "relationships_added": 0,
+    "relationships_removed": 0,
+    "relationships_modified": 0,
+    "relationships_possible_renames": 0
+  }
+}
+```
+
+### Limites
+
+- Les vues ne sont pas comparées dans le MVP.
+- Sans identifiant stable, un renommage peut rester ambigu ; il est alors signalé comme `possible_renames` plutôt que classé automatiquement.
+- Aucune similarité sémantique, aucun embeddings, aucune IA.
+- Les identifiants Structurizr internes peuvent être régénérés ; la convention `architecture.id` est recommandée pour les modèles comparés de manière récurrente.
+
+**Statut :** fonctionnalité et stratégie de correspondance **validées** ; implémentation et tests au M5.
+
+---
+
+## 9. Contrat API REST
+
+### Endpoints
+
+| Méthode | Chemin | Rôle |
+|---|---|---|
+| POST | `/api/v1/architectures/validate` | Validation Structurizr + règles |
+| POST | `/api/v1/architectures/analyze` | Validation + analyse IA optionnelle |
+| POST | `/api/v1/architectures/compare` | Comparaison déterministe, même cas d'utilisation que MCP et CLI |
+| GET | `/api/v1/architectures/rules` | Catalogue des règles |
+| GET | `/api/v1/health` | Santé applicative |
+
+### Entrée de validation / analyse
+
+```json
+{
+  "workspace": {
+    "type": "reference",
+    "path": "examples/interventions-compliant.dsl"
+  },
+  "ruleset": "default",
+  "include_ai": false
+}
+```
+
+Ou :
+
+```json
+{
+  "workspace": {
+    "type": "inline",
+    "content": "workspace { ... }"
+  }
+}
+```
+
+- `path` est relatif à une racine allowlistée.
+- `include_ai` est ignoré pour `/validate`.
+- `/analyze` retourne aussi le rapport déterministe si l'IA échoue.
+
+### Entrée de comparaison
+
+```json
+{
+  "base": {
+    "type": "reference",
+    "path": "examples/interventions-v1.dsl"
+  },
+  "target": {
+    "type": "reference",
+    "path": "examples/interventions-v2.dsl"
+  }
+}
+```
+
+`/compare`, `compare_architectures` et `guardian compare` utilisent le même cas d'utilisation et la même stratégie d'identité décrite en section 8.
+
+### Erreurs
+
+Format `application/problem+json` :
+
+```json
+{
+  "type": "https://architecture-guardian/errors/PATH_NOT_ALLOWED",
+  "title": "Chemin non autorisé",
+  "status": 403,
+  "detail": "Le chemin demandé n'est pas dans une racine autorisée.",
+  "instance": "/api/v1/architectures/validate",
+  "analysis_id": "..."
+}
+```
+
+Codes stables : `INVALID_WORKSPACE`, `WORKSPACE_NOT_FOUND`, `PATH_NOT_ALLOWED`, `STRUCTURIZR_ERROR`, `RULE_CONFIGURATION_ERROR`, `AI_UNAVAILABLE`, `AI_FAILED`.
+
+---
+
+## 10. Contrat MCP
+
+| Outil | Entrée | Sortie |
+|---|---|---|
+| `get_architecture` | workspace | Résumé structuré du modèle |
+| `validate_architecture` | workspace, ruleset optionnel | Rapport déterministe |
+| `get_architecture_rules` | aucun | Catalogue des règles |
+| `analyze_architecture` | workspace, include_ai | Rapport consolidé |
+| `compare_architectures` | base, target | Diff déterministe |
+
+- Les outils sont read-only.
+- Les erreurs sont retournées de manière structurée.
+- Les handlers ne contiennent aucune logique métier.
+- Les mêmes cas d'utilisation sont utilisés par REST et MCP.
+- Le serveur MCP fonctionne sans l'API REST.
+
+---
+
+## 11. Contrat du rapport
+
+### JSON
+
+Sections obligatoires :
+
+1. `schema_version`
+2. `report_id`
+3. `generated_at`
+4. `application`
+5. `architecture` : nom, description, hash, éléments, relations, vues
+6. `structurizr_validation` : statut, version, erreurs éventuelles
+7. `deterministic_validation` : résultats, synthèse, quality policy
+8. `ai_analysis` : statut, modèle, analyse, grounding warnings
+9. `comparison` : optionnel
+10. `recommendations`
+11. `synthesis`
+12. `metadata` : versions, durée, analyse_id
+
+### Règles de contenu
+
+- Séparation explicite entre `deterministic_validation` et `ai_analysis`.
+- Aucun secret.
+- Aucun chemin absolu.
+- Aucune clé API.
+- Les références non ancrées de l'IA sont signalées.
+- Le HTML est dérivé du JSON et auto-échappé.
+
+---
+
+## 12. Statut des décisions
+
+| Sujet | Décision | Statut | Preuve / action |
+|---|---|---|---|
+| Langage | Python 3.13 | **Validé** | Version disponible ; installation M1 |
+| Gestion dépendances | `uv` + `uv.lock` | **Validé** | `uv` 0.13.10 disponible |
+| Structurizr | Outil officiel 2026.09.19, validate + export JSON | **À vérifier** | Documentation et URL disponibles ; exécution réelle M2 ; ne pas considérer comme validée avant |
+| Java | Java 21+ ; Java 27 local | **À vérifier** | Test M2 ; repli Temurin 21 |
+| FastAPI | 0.165.0 | **Validé sous réserve** | PyPI : requires_python >=3.11 ; installation M1 |
+| Pydantic | 2.14.4 | **Validé sous réserve** | PyPI ; installation M1 |
+| pydantic-settings | 2.16.3 | **Validé sous réserve** | PyPI ; installation M1 |
+| Uvicorn | 0.55.0 | **Validé sous réserve** | PyPI ; installation M1 |
+| Anthropic SDK | 2.14.0 | **À vérifier** | Clé présente, non testée ; smoke test M4 |
+| Modèle Anthropic | Configurable ; candidat `claude-opus-5-5` | **Reporté au M4** | Benchmark qualité / latence / coût ; effort également configurable |
+| MCP SDK | `mcp` 2.3.0, `MCPServer` | **À vérifier** | API v2 réelle à valider au M5 ; ne pas considérer comme validée avant |
+| Tests | pytest 9.2.0, pytest-asyncio 1.5.0 | **Validé sous réserve** | PyPI ; installation M1 |
+| Qualité | Ruff 0.17.6, MyPy 2.4.1 | **Validé sous réserve** | PyPI ; installation M1 |
+| Docker | Image Python 3.13 + JRE 21 + war | **À vérifier** | Daemon arrêté ; M1/M2 |
+| GitLab CI | Pipeline complète | **En attente** | Runner/registry à confirmer au M7 ; ne bloque pas M1-M6 |
+| Règles YAML enrichies | Métadonnées complètes | **Validé** | Demande explicite |
+| IA opt-in | Désactivée par défaut | **Validé** | Demande explicite |
+| SDK direct, sans agent | MVP | **Validé** | Demande explicite |
+| Comparaison déterministe | Ajout / suppression / modification | **Validé** | Demande explicite |
+| Stratégie de matching | `architecture.id`, puis identifiant Structurizr, puis clé naturelle ; `possible_renames` pour les cas ambigus | **Validé** | Documentée en section 8 ; tests M5 |
+| Endpoint REST `/compare` | Ajouté | **Validé** | Parité REST / MCP / CLI ; même cas d'utilisation |
+| Appels IA réels avant M4 | Aucun | **Validé** | Mode mock pour M1-M3 |
+| Quality gate | `CRITICAL` bloquant, `HIGH` configurable | **Validé** | Mission |
+| Persistance | Aucune dans le MVP | **Validé** | Mission |
+| Architecture Drift | Hors MVP, évolution prévue | **Validé** | Demande explicite |
+| Agent utilisant MCP | Évolution future, non implémentée | **Validé** | Demande explicite |
+| Licence | À définir | **En attente de décision** | Aucune licence appliquée |
+
+---
+
+## 13. Critères d'acceptation du MVP
+
+| # | Critère | Milestone de vérification |
+|---|---|---|
+| 1 | Charger un workspace Structurizr DSL | M2 |
+| 2 | Valider sa structure | M2 |
+| 3 | Exécuter plusieurs règles de conformité | M3 |
+| 4 | Identifier des violations dans un modèle non conforme | M3 |
+| 5 | Obtenir une analyse qualitative de Claude | M4 |
+| 6 | Obtenir un rapport consolidé JSON/HTML | M6 |
+| 7 | Exécuter les mêmes fonctionnalités via MCP | M5 |
+| 8 | Exécuter les contrôles déterministes dans GitLab CI/CD | M7 |
+| 9 | Lancer l'ensemble localement avec une documentation claire | M1 → M6 |
+| 10 | Exécuter tous les tests sans API externe | M1 → M6 |
+| 11 | Comparer deux modèles de manière déterministe | M5 |
+
+---
+
+## 14. Exigences non fonctionnelles
+
+- **Sécurité :** allowlist de chemins, subprocess sans shell, secrets en environnement, redaction, HTML échappé, MCP read-only.
+- **Performance :** timeout Structurizr 30 s, timeout Anthropic 120 s, taille maximale du DSL et du JSON exporté.
+- **Observabilité :** `analysis_id`, durée, versions, `request_id` Anthropic, usage de tokens.
+- **Testabilité :** ports injectables, mode mock IA, fixtures de workspaces.
+- **Reproductibilité :** `uv.lock`, version Structurizr épinglée, image Docker versionnée.
+- **Portabilité :** Windows et Linux ; chemins avec espaces gérés par listes d'arguments.
+- **Maintenabilité :** typage strict, Ruff, MyPy, tests, ADR.
+
+---
+
+## 15. Références
+
+- [Architecture cible](../architecture/architecture.md)
+- [Roadmap](../roadmap.md)
+- [ADR](../decisions/)
+- [CLAUDE.md](../../CLAUDE.md)

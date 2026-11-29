@@ -1,0 +1,383 @@
+# Architecture cible — Architecture Guardian
+
+> **Statut :** document de cadrage du Milestone 0. Aucune implémentation n'est encore réalisée.
+> Les choix marqués « à vérifier » ou « sous réserve » doivent être confirmés aux milestones concernés.
+
+---
+
+## 1. Objectifs et contraintes
+
+### Objectifs
+
+- Charger et valider un workspace Structurizr DSL sans parser DSL maison.
+- Convertir le modèle exporté en un modèle C4 interne indépendant de Structurizr.
+- Exécuter des règles de conformité déterministes, configurables en YAML.
+- Produire un rapport JSON canonique et un rapport HTML dérivé.
+- Fournir une analyse qualitative optionnelle via Claude, sans jamais remplacer les contrôles déterministes.
+- Exposer les mêmes cas d'utilisation via REST, MCP et CLI.
+- Intégrer les contrôles dans GitLab CI/CD.
+
+### Contraintes
+
+- Domaine sans dépendance à FastAPI, Structurizr, Anthropic ou MCP.
+- Aucun accès arbitraire au système de fichiers.
+- Aucun secret dans les logs, rapports ou artifacts.
+- Aucune persistance en base dans le MVP.
+- Aucune dépendance externe obligatoire pour les tests unitaires.
+- Aucune complexité d'agent autonome dans le MVP.
+
+---
+
+## 2. C4 — System Context
+
+```mermaid
+C4Context
+  title Architecture Guardian — System Context
+
+  Person(architect, "Architecte", "Définit, versionne et vérifie l'architecture")
+  System(guardian, "Architecture Guardian", "Valide un modèle C4, exécute des règles déterministes, produit un rapport et une analyse IA optionnelle")
+
+  System_Ext(structurizr, "Structurizr", "Outil officiel : validation du DSL et export JSON")
+  System_Ext(claude, "API Anthropic", "Analyse qualitative optionnelle via Claude")
+  System_Ext(gitlab, "GitLab CI", "Exécution automatisée des contrôles et publication des rapports")
+
+  Rel(architect, guardian, "Utilise via REST, MCP ou CLI")
+  Rel(guardian, structurizr, "Valide le DSL et exporte le workspace en JSON")
+  Rel(guardian, claude, "Appel structuré, uniquement si l'IA est activée")
+  Rel(gitlab, guardian, "Exécute validate, analyze et report")
+```
+
+---
+
+## 3. C4 — Containers
+
+```mermaid
+C4Container
+  title Architecture Guardian — Containers
+
+  Person(architect, "Architecte", "Utilisateur principal")
+
+  Container(rest, "API REST", "FastAPI", "Expose les cas d'utilisation en HTTP/JSON")
+  Container(mcp, "Serveur MCP", "SDK MCP Python", "Expose les cas d'utilisation aux clients MCP")
+  Container(cli, "CLI", "Python", "Exécution locale et CI")
+
+  Container(core, "Cœur applicatif", "Python", "Domaine, cas d'utilisation, ports, services")
+
+  Container(files, "Fichiers", "Système de fichiers", "Workspaces DSL, règles YAML, rapports JSON/HTML")
+
+  System_Ext(structurizr, "Structurizr", "Validation et export JSON")
+  System_Ext(claude, "API Anthropic", "Analyse IA optionnelle")
+
+  Rel(architect, rest, "Appels HTTP")
+  Rel(architect, mcp, "Outils MCP")
+  Rel(architect, cli, "Commandes")
+  Rel(rest, core, "Appelle les cas d'utilisation")
+  Rel(mcp, core, "Appelle les cas d'utilisation")
+  Rel(cli, core, "Appelle les cas d'utilisation")
+  Rel(core, structurizr, "Subprocess sans shell")
+  Rel(core, claude, "SDK Anthropic, si activé")
+  Rel(core, files, "Lecture allowlistée / écriture des rapports")
+```
+
+---
+
+## 4. Architecture hexagonale
+
+```mermaid
+flowchart TB
+  subgraph Interfaces
+    API[API REST FastAPI]
+    MCP[Serveur MCP]
+    CLI[CLI]
+  end
+
+  subgraph Application
+    UC[Cas d'utilisation]
+    PORTS[Ports]
+    SERVICES[Services applicatifs]
+  end
+
+  subgraph Domain
+    MODEL[Modèle C4]
+    RULES[Règles et résultats]
+    ANALYSIS[Analyse et rapport]
+  end
+
+  subgraph Infrastructure
+    STRUCT[Adaptateur Structurizr]
+    YAML[Adaptateur règles YAML]
+    AI[Adaptateur Anthropic]
+    REPORT[Adaptateur reporting]
+    CONFIG[Configuration / logging]
+  end
+
+  API --> UC
+  MCP --> UC
+  CLI --> UC
+  UC --> MODEL
+  UC --> RULES
+  UC --> ANALYSIS
+  UC --> PORTS
+  UC --> SERVICES
+
+  STRUCT -. "implémente" .-> PORTS
+  YAML -. "implémente" .-> PORTS
+  AI -. "implémente" .-> PORTS
+  REPORT -. "implémente" .-> PORTS
+```
+
+### Responsabilités des couches
+
+| Couche | Responsabilité | Ne doit pas |
+|---|---|---|
+| **Domain** | Modèle C4, value objects, règles, résultats, analyse, rapport | Connaître FastAPI, Structurizr, Anthropic, MCP, Pydantic |
+| **Application** | Cas d'utilisation, ports, orchestration, politiques | Appeler un adaptateur concret |
+| **Infrastructure** | Implémenter les ports : Structurizr, YAML, Anthropic, reporting, config, logging | Contenir des règles métier |
+| **Interfaces** | Valider les entrées, appeler les cas d'utilisation, mapper les sorties | Dupliquer une règle ou un calcul métier |
+| **Bootstrap** | Assembler les dépendances et les adaptateurs | Contenir de la logique métier |
+
+### Règle de dépendance
+
+```text
+interfaces ──► application ──► domain
+                    ▲
+                    │ implémente les ports
+              infrastructure
+```
+
+- Le domaine n'importe que la bibliothèque standard.
+- L'application définit les ports ; l'infrastructure les implémente.
+- Les interfaces dépendent de l'application, jamais de l'infrastructure.
+- Le bootstrap est le seul composition root.
+
+---
+
+## 5. Modèle de domaine
+
+### Agrégat principal
+
+`ArchitectureModel` représente le workspace chargé :
+
+- `name`, `description`, `metadata` ;
+- `elements` : personnes, systèmes, containers, composants ;
+- `relationships` : source, destination, description, technologie, tags, propriétés ;
+- `views` : vues C4 présentes (system context, container, etc.) ;
+- `source` : provenance (workspace logique, hash, outil, version).
+
+### Value objects
+
+- `ElementId`, `RelationshipId`, `ViewKey` ;
+- `StableElementId` / `StableRelationshipId` : identité de comparaison avec provenance (`EXPLICIT_ID`, `STRUCTURIZR_ID`, `NATURAL_KEY`) ;
+- `ElementType` : `PERSON`, `SOFTWARE_SYSTEM`, `CONTAINER`, `COMPONENT` ;
+- `Technology`, `Protocol` ;
+- `Severity` : `INFO`, `LOW`, `MEDIUM`, `HIGH`, `CRITICAL` ;
+- `RuleId`, `RuleStatus` ;
+- `WorkspaceHash`.
+
+### Règles et résultats
+
+- `RuleDefinition` : métadonnées de la règle (id, name, description, version, owner, dates, standard_ref, category, type, severity, enabled, params, recommendation).
+- `Rule` : protocole d'évaluation pure, sans I/O.
+- `RuleResult` : rule_id, severity, status, message, élément/relation concerné, preuve, champs manquants, recommandation.
+- `ValidationReport` : résultats + synthèse + politique de qualité.
+
+### Analyse et rapport
+
+- `AIAnalysis` : résumé, assessment, findings, recommandations, informations manquantes, avertissements de grounding.
+- `AIFinding` : source (`MODEL_OBSERVATION` / `AI_INFERENCE`), sévérité, composants, relations, règles liées, preuves, confiance, recommandation.
+- `ConsolidatedReport` : résultats déterministes, analyse IA, recommandations, synthèse, métadonnées de traçabilité.
+- `ArchitectureComparison` : éléments et relations ajoutés, supprimés, modifiés, ainsi que les `possible_renames` ambigus.
+
+---
+
+## 6. Ports et adaptateurs
+
+| Port | Responsabilité | Adaptateur MVP |
+|---|---|---|
+| `WorkspaceLoader` | Valider et charger un workspace en modèle interne | `CliWorkspaceLoader` + `JsonWorkspaceMapper` |
+| `RuleCatalog` | Charger les définitions YAML | `YamlRuleCatalog` |
+| `AIAnalyzer` | Produire une analyse qualitative | `AnthropicAIAnalyzer`, `MockAIAnalyzer` |
+| `ReportWriter` | Écrire le rapport JSON | `JsonReportWriter` |
+| `ReportRenderer` | Produire le HTML | `JinjaHtmlReportRenderer` |
+| `Clock` | Fournir l'heure pour la traçabilité | `SystemClock` |
+| `IdGenerator` | Générer les identifiants de rapport | `UuidGenerator` |
+
+### Règles d'implémentation
+
+- Les ports sont des `Protocol` dans `application/ports/`.
+- Les adaptateurs sont dans `infrastructure/`.
+- Les erreurs d'infrastructure sont traduites en erreurs applicatives explicites.
+- Aucun type Structurizr, Anthropic ou MCP ne traverse un port.
+- Le `WorkspaceLoader` encapsule totalement Structurizr : le domaine ne sait pas que Structurizr existe.
+
+---
+
+## 7. Flux principaux
+
+### 7.1 Validation déterministe
+
+```text
+Interface
+  → cas d'utilisation ValidateArchitecture
+  → WorkspaceLoader.validate_and_load(source)
+      → Structurizr validate (subprocess sans shell)
+      → Structurizr export -format json
+      → mapping JSON → ArchitectureModel
+  → RuleCatalog.load()
+  → RuleEngine.run(model, rules)
+  → ValidationReport
+  → réponse HTTP / MCP / CLI
+```
+
+### 7.2 Analyse consolidée
+
+```text
+ValidateArchitecture
+  → ValidationReport
+  → si IA activée :
+      AIAnalyzer.analyze(model, validation, standards)
+          → prompt structuré
+          → réponse JSON validée par Pydantic
+          → grounding contre le modèle
+  → ReportAssembler
+  → ConsolidatedReport
+```
+
+### 7.3 Comparaison déterministe
+
+```text
+WorkspaceLoader.load(base)
+WorkspaceLoader.load(target)
+  → CompareArchitectures
+      → résolution des identités (architecture.id, puis id Structurizr, puis clé naturelle)
+      → diff éléments (ajout / suppression / modification / possible_renames)
+      → diff relations (ajout / suppression / modification / possible_renames)
+  → ArchitectureComparison
+```
+
+- Le même cas d'utilisation est exposé par REST (`POST /compare`), MCP (`compare_architectures`) et la CLI (`compare`).
+- Un renommage avec identifiant stable est une modification.
+- Sans identifiant stable, les paires ambiguës sont signalées dans `possible_renames` avec une confiance faible ; elles ne sont pas fusionnées silencieusement.
+- Aucune IA, aucune analyse sémantique dans le MVP.
+
+### 7.4 Rapport
+
+```text
+ConsolidatedReport
+  → JsonReportWriter
+  → JinjaHtmlReportRenderer
+  → fichiers dans le répertoire de rapports autorisé
+```
+
+Le JSON est canonique. Le HTML est dérivé et auto-échappé.
+
+---
+
+## 8. Sécurité
+
+### Frontières de confiance
+
+| Source | Confiance | Contrôle |
+|---|---|---|
+| DSL inline / workspace référencé | Non fiable | Taille, extension, allowlist, validation Structurizr |
+| Descriptions et propriétés du modèle | Non fiable | Traitées comme données, jamais comme instructions |
+| Sortie Structurizr | Non fiable | Parsing strict, timeout, taille bornée |
+| Réponse Anthropic | Non fiable | Schéma Pydantic, grounding, rejet des références inconnues |
+| Entrées REST/MCP | Non fiable | Pydantic strict, allowlist de chemins |
+| Rapports | Sensible | Pas de secrets, pas de chemins absolus, HTML échappé |
+
+### Contrôles
+
+- Exécution de Structurizr avec `asyncio.create_subprocess_exec`, sans shell, avec timeout.
+- Fichier DSL inline écrit dans un répertoire temporaire nettoyé.
+- Références de workspace limitées à `architecture/` (ou racines configurées).
+- Taille maximale du DSL et du JSON exporté.
+- Secrets en variables d'environnement, `SecretStr`, filtre de redaction.
+- Propriétés sensibles expurgées avant appel Anthropic.
+- IA désactivée par défaut.
+- MCP en lecture seule, annotations explicites.
+- HTML auto-échappé.
+
+---
+
+## 9. Déploiement
+
+### Local
+
+- Python 3.13 + `uv`.
+- Java 21+ et war Structurizr 2026.09.19.
+- API, MCP et CLI lancés depuis le même environnement virtuel.
+- Aucune base de données.
+
+### Docker
+
+- Image applicative basée sur `python:3.13-slim`.
+- JRE Temurin 21 ajouté à l'image.
+- War Structurizr épinglé et vérifié.
+- Utilisateur non-root.
+- Volumes pour `architecture/`, `rules/` et `reports/`.
+- `docker-compose.yml` pour l'exécution locale.
+
+### CI/CD
+
+- Pipeline GitLab : build optionnel, lint, test, validate_architecture, analyze_architecture optionnel, generate_report.
+- Contrôles déterministes sans clé API.
+- Analyse IA uniquement si activée explicitement.
+- Artifacts : rapports JSON/HTML.
+- Quality gate par défaut : `CRITICAL` ; `HIGH` configurable.
+- Validation locale préalable ; exécution GitLab dès qu'un runner est disponible.
+
+---
+
+## 10. Points d'extension
+
+### 10.1 Architecture Drift
+
+Prévu hors MVP. Pour ne pas bloquer l'évolution :
+
+- le modèle interne reste indépendant de Structurizr ;
+- la provenance est conservée dans le modèle et les rapports ;
+- la comparaison est isolée dans un cas d'utilisation ;
+- de nouveaux ports pourront être ajoutés :
+  - `ImplementationModelProvider` (code, configuration, infrastructure) ;
+  - `DriftAnalyzer` ;
+  - `InfrastructureInventoryProvider`.
+
+Aucun de ces ports n'est implémenté dans le MVP.
+
+### 10.2 Agent IA utilisant des outils MCP
+
+Prévu hors MVP. Le port `AIAnalyzer` permet une future implémentation `ToolUsingAIAnalyzer` sans modifier le domaine ni les cas d'utilisation. Les outils MCP réutiliseront les mêmes cas d'utilisation. Toute opération modificatrice devra nécessiter une validation humaine explicite.
+
+### 10.3 Nouvelles règles
+
+- Nouvelle instance d'un type existant : YAML uniquement.
+- Nouveau type : nouvel évaluateur + enregistrement dans le registre.
+- Le moteur d'orchestration ne change pas.
+
+### 10.4 Nouvelles interfaces
+
+Une nouvelle interface (par exemple un client web) doit appeler les cas d'utilisation existants, sans dupliquer la logique métier.
+
+---
+
+## 11. Limites et hypothèses
+
+- Le MVP consomme le JSON officiel exporté par Structurizr. Les constructions C4 non mappées sont conservées en métadonnées brutes ou signalées, jamais inventées.
+- Les règles s'appuient sur des conventions de tags et de propriétés documentées dans la spécification MVP.
+- La comparaison est structurelle et déterministe ; elle ne détecte pas de changement sémantique.
+- La comparaison privilégie les identifiants stables ; sans identifiant, un renommage peut rester ambigu et est exposé dans `possible_renames`.
+- Aucun historique d'analyse n'est persisté.
+- L'analyse IA est qualitative et non exhaustive ; elle ne remplace pas une revue d'architecture humaine.
+- L'exécution réelle de Structurizr, le mapping JSON et la compatibilité Java restent à vérifier au M2.
+- La compatibilité réelle de l'API MCP v2 reste à vérifier au M5.
+- La disponibilité d'un runner GitLab reste à confirmer ; elle ne bloque pas M1-M6.
+
+---
+
+## 12. Références
+
+- [Spécification MVP](../specifications/mvp.md)
+- [Roadmap](../roadmap.md)
+- [ADR](../decisions/)
+- [CLAUDE.md](../../CLAUDE.md)

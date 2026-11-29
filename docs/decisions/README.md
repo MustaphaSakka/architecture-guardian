@@ -1,0 +1,29 @@
+# Architecture Decision Records
+
+Les ADR documentent les décisions structurantes d'Architecture Guardian. Une décision acceptée ne doit pas être modifiée sans justification et sans mise à jour de l'ADR concerné.
+
+| ADR | Sujet | Statut |
+|---|---|---|
+| [ADR-001](ADR-001-architecture-hexagonale.md) | Architecture hexagonale et DDD pragmatique | Accepté |
+| [ADR-002](ADR-002-structurizr-validation-json.md) | Structurizr officiel, validation DSL et export JSON | Accepté — exécution à vérifier (M2) |
+| [ADR-003](ADR-003-regles-deterministes-ia-consultative.md) | Règles déterministes et IA consultative | Accepté |
+| [ADR-004](ADR-004-integration-ia-anthropic.md) | Intégration IA directe avec le SDK Anthropic | Accepté — modèle/effort au M4 |
+| [ADR-005](ADR-005-serveur-mcp.md) | Serveur MCP avec le SDK officiel Python | Accepté — API v2 à vérifier (M5) |
+| [ADR-006](ADR-006-pas-de-persistance-mvp.md) | Aucune persistance en base dans le MVP | Accepté |
+| [ADR-007](ADR-007-python-uv-docker.md) | Python 3.13, uv et image Docker reproductible | Accepté — installation à vérifier (M1) |
+| [ADR-008](ADR-008-securite-gouvernance.md) | Sécurité et gouvernance par conception | Accepté |
+| [ADR-009](ADR-009-rapport-tracabilite.md) | Rapport JSON canonique et HTML dérivé | Accepté |
+| [ADR-010](ADR-010-comparaison-deterministe.md) | Comparaison déterministe de deux architectures | Accepté |
+
+## Format
+
+Chaque ADR comporte :
+
+- contexte ;
+- décision ;
+- alternatives étudiées ;
+- conséquences positives ;
+- conséquences négatives ;
+- points de vigilance ;
+- statut ;
+- références.
