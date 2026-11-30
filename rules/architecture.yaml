@@ -1,0 +1,62 @@
+version: "1"
+
+rules:
+  - id: ARCH-001
+    name: Vues C4 obligatoires
+    description: Le workspace doit contenir une vue System Context et une vue Container.
+    version: "1.0.0"
+    owner: architecture-governance
+    created_at: "2026-11-29"
+    updated_at: "2026-11-30"
+    standard: "M0 Specification / C4 Views"
+    category: documentation
+    rule_type: required_views
+    severity: MEDIUM
+    enabled: true
+    parameters:
+      required_views:
+        - SYSTEM_CONTEXT
+        - CONTAINER
+    recommendation: Ajouter les vues C4 obligatoires au workspace Structurizr.
+
+  - id: ARCH-002
+    name: Dépendances directes interdites
+    description: Le frontend ne doit pas dépendre directement de la base de données.
+    version: "1.0.0"
+    owner: architecture-governance
+    created_at: "2026-11-29"
+    updated_at: "2026-11-30"
+    standard: "ADR-010 / Layered Architecture"
+    category: dependencies
+    rule_type: forbidden_dependencies
+    severity: HIGH
+    enabled: true
+    parameters:
+      relationship_scope: EXPLICIT
+      forbidden:
+        - source:
+            tags:
+              - frontend
+          destination:
+            tags:
+              - database
+          reason: Le frontend doit passer par l'API métier.
+    recommendation: Supprimer la dépendance directe et passer par l'API métier.
+
+  - id: ARCH-003
+    name: Identifiants d'architecture
+    description: Les éléments et relations explicites doivent déclarer architecture.id.
+    version: "1.0.0"
+    owner: architecture-governance
+    created_at: "2026-11-29"
+    updated_at: "2026-11-30"
+    standard: "ADR-010 / Stable Architecture Identity"
+    category: architecture
+    rule_type: architecture_ids_present
+    severity: LOW
+    enabled: false
+    parameters:
+      include_elements: true
+      include_relationships: true
+      relationship_scope: EXPLICIT
+    recommendation: Ajouter architecture.id aux éléments et relations comparés dans le temps.

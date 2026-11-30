@@ -31,6 +31,8 @@ def test_create_application_uses_settings(
         response = client.get("/health")
 
     assert app.title == "custom-app"
+    assert hasattr(app.state, "load_architecture")
+    assert hasattr(app.state, "evaluate_architecture")
     assert response.status_code == 200
     assert response.json() == {
         "status": "ok",

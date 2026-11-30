@@ -60,3 +60,26 @@ class JsonMappingError(ArchitectureLoadError):
 
 class ModelInvariantError(ArchitectureLoadError):
     """The mapped data violates the internal model invariants."""
+
+
+class RuleCatalogErrorCode(StrEnum):
+    """Stable error codes for rule catalog loading."""
+
+    RULE_CATALOG_NOT_FOUND = "RULE_CATALOG_NOT_FOUND"
+    RULE_CATALOG_INVALID = "RULE_CATALOG_INVALID"
+    YAML_INVALID = "YAML_INVALID"
+    DUPLICATE_RULE_ID = "DUPLICATE_RULE_ID"
+    UNKNOWN_RULE_TYPE = "UNKNOWN_RULE_TYPE"
+    INVALID_RULE_PARAMETERS = "INVALID_RULE_PARAMETERS"
+    INVALID_QUALITY_GATE = "INVALID_QUALITY_GATE"
+    EMPTY_RULE_CATALOG = "EMPTY_RULE_CATALOG"
+    NO_ENABLED_RULES = "NO_ENABLED_RULES"
+
+
+class RuleCatalogError(Exception):
+    """The YAML rule catalog cannot be loaded or validated."""
+
+    def __init__(self, code: RuleCatalogErrorCode, message: str) -> None:
+        super().__init__(message)
+        self.code = code
+        self.message = message

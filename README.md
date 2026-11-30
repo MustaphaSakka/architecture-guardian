@@ -4,8 +4,8 @@
 
 Architecture Guardian analyse un modèle d'architecture C4 décrit en Structurizr DSL, exécute des règles de conformité déterministes, produit un rapport exploitable et propose une analyse qualitative optionnelle assistée par Claude.
 
-> **Statut :** Milestone 2 — intégration Structurizr et modèle C4 interne implémentés, en attente de validation.
-> Le socle charge un workspace DSL, le valide avec Structurizr, l'exporte en JSON et le mappe vers un modèle C4 interne. Les règles métier arrivent au M3.
+> **Statut :** Milestone 3 — moteur de règles déterministe implémenté, en attente de validation.
+> Le socle charge un workspace DSL, le mappe vers le modèle C4 interne, évalue un catalogue YAML de règles et calcule un quality gate. L'analyse IA arrive au M4.
 
 ---
 
@@ -87,36 +87,46 @@ Règles de dépendance :
 
 Voir [docs/architecture/architecture.md](docs/architecture/architecture.md) pour les diagrammes C4 et le détail des flux.
 
-### Socle M2
+### Socle M3
 
 ```text
 src/architecture_guardian/
 ├── domain/
-│   ├── diagnostics.py         # diagnostics structurés
-│   └── model/                 # modèle C4 interne, sans dépendance Structurizr
+│   ├── diagnostics.py         # diagnostics M2
+│   ├── model/                 # modèle C4 interne, sans dépendance Structurizr
+│   └── rules/                 # règles, résultats, moteur, quality gate
 ├── application/
-│   ├── dto.py                 # WorkspaceSource, LoadedArchitecture
-│   ├── ports/architecture_loader.py
-│   └── use_cases/load_architecture.py
+│   ├── dto.py
+│   ├── ports/                 # ArchitectureLoader, RuleCatalogLoader
+│   ├── services/              # QualityGateEvaluator
+│   └── use_cases/             # LoadArchitecture, EvaluateArchitecture
 ├── infrastructure/
-│   ├── config/settings.py     # configuration pydantic-settings
-│   ├── logging/               # logging stdlib + redaction
-│   └── structurizr/           # WAR, subprocess, JSON mapper, intégrité
+│   ├── config/settings.py
+│   ├── logging/
+│   ├── structurizr/           # WAR, subprocess, JSON mapper, intégrité
+│   └── rules/                 # YAML, Pydantic, registre, évaluateurs
 ├── interfaces/
-│   ├── rest/                  # FastAPI, routes, schémas, erreurs
-│   └── cli/                   # placeholder, commandes prévues au M6
-├── bootstrap/
-│   ├── app.py                 # composition root
-│   └── architecture.py        # wiring du loader et du use case
-└── main.py                    # point d'entrée ASGI
+│   ├── rest/                  # FastAPI health
+│   └── cli/                   # placeholder
+├── bootstrap/                 # composition root
+└── main.py
+
+rules/
+├── quality-gate.yaml
+├── security.yaml
+├── technologies.yaml
+├── architecture.yaml
+├── communication.yaml
+└── documentation.yaml
 
 architecture/
-├── workspace.dsl              # exemple complet, 4 vues C4
-└── examples/                  # conforme, incomplet, DSL invalide
+├── workspace.dsl
+└── examples/                  # conforme, non conforme, incomplet, minimal, invalide
 
 scripts/
-├── install_structurizr.py     # téléchargement + SHA-256 du WAR
-└── smoke_load.py              # chargement réel via le use case
+├── install_structurizr.py
+├── smoke_load.py
+└── evaluate_architecture.py   # démonstration M3
 ```
 
 ### Interfaces prévues
@@ -149,10 +159,13 @@ Versions vérifiées sur PyPI et la documentation officielle le **29/11/2026**. 
 | Architecture as Code | Structurizr 2026.09.19 — WAR SHA-256 `AC1A2806…90F1` | **Validé** (validate, export et mapping testés M2) |
 | Runtime Structurizr | Java 27 local, Java 21 dans Docker | **Validé** (M2) |
 | Mapping JSON | JSON Structurizr → modèle C4 interne | **Validé** (M2) |
-| Tests | pytest 9.2.0, pytest-asyncio 1.5.0 | **Validé** (installé et testé M1/M2) |
-| Client de test | httpx2 2.16.2 | **Validé** (remplace httpx, déprécié par Starlette 1.10) |
-| Qualité | Ruff 0.17.6, MyPy 2.4.1 | **Validé** (installé et testé M1/M2) |
-| Conteneurisation | Docker — image Python 3.13 + JRE 21 + WAR | **Validé** (construite, lancée et testée M2) |
+| Règles YAML | PyYAML 6.0.4 + validation Pydantic | **Validé** (M3) |
+| Moteur de règles | 8 règles, 5 statuts, relations explicites/implicites | **Validé** (M3) |
+| Quality gate | CRITICAL/HIGH bloquants, INCONCLUSIVE advisory | **Validé** (M3) |
+| Tests | pytest 9.2.0, pytest-asyncio 1.5.0 | **Validé** (M1/M2/M3) |
+| Client de test | httpx2 2.16.2 | **Validé** |
+| Qualité | Ruff 0.17.6, MyPy 2.4.1 | **Validé** (M1/M2/M3) |
+| Conteneurisation | Docker — Python 3.13 + JRE 21 + WAR + règles | **Validé** (M2/M3) |
 | CI/CD | GitLab CI | **En attente** (runner/registry ; ne bloque pas M1-M6) |
 | Comparaison | Diff déterministe + `/compare` REST/MCP/CLI | **Validé** |
 
@@ -165,6 +178,7 @@ Versions vérifiées sur PyPI et la documentation officielle le **29/11/2026**. 
 | [CLAUDE.md](CLAUDE.md) | Instructions permanentes pour Claude Code |
 | [docs/architecture/architecture.md](docs/architecture/architecture.md) | Architecture cible, diagrammes C4, flux et extensions |
 | [docs/specifications/mvp.md](docs/specifications/mvp.md) | Périmètre fonctionnel et technique du MVP |
+| [docs/rules.md](docs/rules.md) | Format YAML, catalogue, statuts, quality gate et extension |
 | [docs/roadmap.md](docs/roadmap.md) | Roadmap M0 à M7 et évolutions hors MVP |
 | [docs/decisions/](docs/decisions/) | Architecture Decision Records |
 
@@ -178,7 +192,7 @@ Versions vérifiées sur PyPI et la documentation officielle le **29/11/2026**. 
 - `uv` 0.13.10 ou supérieur.
 - Java 21+ pour Structurizr — Java 27 testé localement, Java 21 dans Docker.
 - Docker pour construire et tester l'image applicative.
-- Aucune clé API requise pour M2.
+- Aucune clé API requise pour M3.
 
 ### Installation
 
@@ -223,6 +237,23 @@ uv run python scripts/smoke_load.py examples/interventions-incomplete.dsl
 uv run python scripts/smoke_load.py examples/invalid.dsl
 ```
 
+### Évaluation d'une architecture
+
+```powershell
+uv run python scripts/evaluate_architecture.py workspace.dsl
+```
+
+Le script technique exécute le use case `EvaluateArchitecture` : chargement M2, catalogue `rules/`, évaluation déterministe, quality gate et rapport JSON sur `stdout`. Il retourne `0` si le gate passe, `1` sinon.
+
+```powershell
+uv run python scripts/evaluate_architecture.py examples/interventions-compliant.dsl
+uv run python scripts/evaluate_architecture.py examples/interventions-incomplete.dsl
+uv run python scripts/evaluate_architecture.py examples/interventions-non-compliant.dsl
+uv run python scripts/evaluate_architecture.py examples/interventions-minimal.dsl
+```
+
+Le catalogue, les statuts, les sévérités, le format YAML et le quality gate sont documentés dans [docs/rules.md](docs/rules.md).
+
 ### Lancement local
 
 ```powershell
@@ -253,17 +284,19 @@ Réponse réelle :
 ### Docker
 
 ```powershell
-docker build -t architecture-guardian:m2 .
-docker run --rm -p 8000:8000 architecture-guardian:m2
+docker build -t architecture-guardian:m3 .
+docker run --rm -p 8000:8000 architecture-guardian:m3
 docker compose up --build
 ```
 
-L'image contient Python 3.13, Java 21, le WAR vérifié et l'application. Elle s'exécute avec l'utilisateur non-root `guardian`, expose `GET /health` et possède un healthcheck Docker. Taille observée : environ 987 Mo.
+L'image contient Python 3.13, Java 21, le WAR vérifié, les règles YAML et l'application. Elle s'exécute avec l'utilisateur non-root `guardian`, expose `GET /health` et possède un healthcheck Docker. Taille observée : environ 988 Mo.
 
-Vérification du chargement dans le conteneur :
+Vérifications dans le conteneur :
 
 ```powershell
-docker run --rm architecture-guardian:m2 python scripts/smoke_load.py workspace.dsl
+docker run --rm architecture-guardian:m3 python scripts/smoke_load.py workspace.dsl
+docker run --rm architecture-guardian:m3 python scripts/evaluate_architecture.py workspace.dsl
+docker run --rm architecture-guardian:m3 python scripts/evaluate_architecture.py examples/interventions-non-compliant.dsl
 ```
 
 ### Tests et qualité
@@ -277,15 +310,15 @@ uv run ruff format --check .
 uv run mypy src tests
 ```
 
-Les tests d'intégration utilisent le vrai WAR et Java. Le test symlink est ignoré sous Windows lorsque le privilège de création de lien symbolique n'est pas accordé ; il passe dans le conteneur Linux. La suite complète passe dans Docker (`72 passed`).
+Les tests d'intégration utilisent le vrai WAR et Java. Le test symlink est ignoré sous Windows lorsque le privilège de création de lien symbolique n'est pas accordé ; il passe dans le conteneur Linux. La suite complète passe dans Docker (`116 passed`).
 
 ### Commandes à venir
 
 | Commande | Milestone | Statut |
 |---|---|---|
+| Analyse IA | M4 | À définir |
 | Lancement du serveur MCP | M5 | À définir |
 | CLI `guardian` | M6 | À définir |
-| Moteur de règles | M3 | À définir |
 
 ---
 
@@ -294,9 +327,9 @@ Les tests d'intégration utilisent le vrai WAR et Java. Le test symlink est igno
 | Milestone | Objet |
 |---|---|
 | **M0** | Cadrage, architecture, ADR, spécifications, roadmap et `CLAUDE.md` |
-| **M1** | Socle technique Python, configuration, logging, health — implémenté, en attente de validation |
-| **M2** | Intégration Structurizr, validation DSL, export JSON, modèle C4 interne, image Docker — implémenté, en attente de validation |
-| **M3** | Moteur de règles YAML et catalogue initial |
+| **M1** | Socle technique Python, configuration, logging, health — terminé et validé |
+| **M2** | Intégration Structurizr, validation DSL, export JSON, modèle C4 interne, image Docker — terminé et validé |
+| **M3** | Moteur de règles YAML et catalogue initial — implémenté, en attente de validation |
 | **M4** | Analyse IA optionnelle, modèle configurable, choix du modèle après benchmark |
 | **M5** | Serveur MCP et comparaison déterministe |
 | **M6** | API REST, CLI et reporting JSON/HTML |

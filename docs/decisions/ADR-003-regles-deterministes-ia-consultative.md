@@ -40,6 +40,16 @@ Séparer strictement deux moteurs :
 
 Le moteur de règles ne connaît pas le contenu métier des règles. Il orchestre des évaluateurs enregistrés par type. Ajouter une instance de règle existante ne nécessite que du YAML ; ajouter un nouveau type nécessite un évaluateur et son enregistrement, sans modification de l'orchestration.
 
+### Mise en œuvre au M3
+
+- Catalogue YAML validé strictement avec Pydantic.
+- Registre `rule_type → évaluateur` dans l'infrastructure.
+- Évaluateurs purs dans le domaine.
+- `RuleEngine` isole chaque échec en résultat `ERROR`.
+- `QualityGateEvaluator` applique une politique configurable.
+- Relations Structurizr explicites, implicites et de déploiement classifiées explicitement.
+- Aucun appel IA dans le chemin de conformité.
+
 ## Alternatives étudiées
 
 | Alternative | Raison du rejet |

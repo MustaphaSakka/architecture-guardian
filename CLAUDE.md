@@ -10,10 +10,11 @@ Ce fichier est le référentiel permanent des instructions destinées à Claude 
 
 - **Milestone 0** : terminé et validé.
 - **Milestone 1** : terminé et validé.
-- **Milestone 2** : intégration Structurizr et modèle C4 interne implémentés, en attente de validation utilisateur.
-- **Milestone 3** : non démarré. Ne pas commencer sans validation explicite.
-- Le socle M2 charge un workspace DSL, le valide avec Structurizr, l'exporte en JSON et le mappe vers le modèle C4 interne.
-- Aucune règle métier, IA, MCP ou CLI n'est implémentée.
+- **Milestone 2** : terminé et validé.
+- **Milestone 3** : moteur de règles déterministe implémenté, en attente de validation utilisateur.
+- **Milestone 4** : non démarré. Ne pas commencer sans validation explicite.
+- Le socle M3 charge un workspace, l'évalue avec un catalogue YAML et calcule un quality gate.
+- Aucune analyse IA, MCP ou CLI définitive n'est implémentée.
 
 ---
 
@@ -72,17 +73,19 @@ src/architecture_guardian/
 ├── domain/
 │   ├── diagnostics.py         # diagnostics structurés
 │   ├── exceptions.py
-│   └── model/                 # modèle C4 interne, stdlib uniquement
+│   ├── model/                 # modèle C4 interne, stdlib uniquement
+│   └── rules/                 # règles, résultats, moteur, quality gate
 ├── application/
 │   ├── dto.py                 # WorkspaceSource, LoadedArchitecture
-│   ├── exceptions.py          # erreurs de chargement et mapping
-│   ├── ports/                 # ArchitectureLoader
-│   └── use_cases/             # LoadArchitecture
+│   ├── exceptions.py          # erreurs de chargement, mapping, catalogue
+│   ├── ports/                 # ArchitectureLoader, RuleCatalogLoader
+│   ├── services/              # QualityGateEvaluator
+│   └── use_cases/             # LoadArchitecture, EvaluateArchitecture
 ├── infrastructure/
 │   ├── config/settings.py     # configuration centralisée
 │   ├── logging/               # logging stdlib + redaction
 │   ├── structurizr/           # WAR, subprocess, intégrité, JSON mapper
-│   ├── rules/                 # adaptateur prévu au M3
+│   ├── rules/                 # YAML, Pydantic, registre, built-ins
 │   ├── ai/                    # adaptateur prévu au M4
 │   └── reporting/             # adaptateur prévu au M6
 ├── interfaces/
@@ -161,28 +164,33 @@ Les règles sont définies en YAML. Chaque règle contient au minimum :
 - `version` ;
 - `owner` ;
 - `created_at` / `updated_at` (ISO 8601) ;
-- `standard_ref` (standard ou ADR de référence) ;
+- `standard` (standard ou ADR de référence) ;
 - `category` ;
-- `type` (implémentation du moteur) ;
+- `rule_type` (implémentation du moteur) ;
 - `severity` ;
 - `enabled` ;
-- `params` ;
-- `recommendation` optionnelle.
+- `parameters` ;
+- `recommendation`.
 
 Le moteur ne connaît pas le contenu métier des règles. Il orchestre des évaluateurs enregistrés par type. **Ajouter une nouvelle instance de règle existante ne doit nécessiter que du YAML. Ajouter un nouveau type de règle nécessite un nouvel évaluateur et son enregistrement, sans modification de l'orchestration centrale.**
 
+Les paramètres sont validés strictement par un modèle Pydantic propre au `rule_type`. Une règle invalide, même désactivée, fait échouer le chargement du catalogue.
+
+Les règles de relations utilisent `relationship_scope` : `EXPLICIT` par défaut, `IMPLICIT`, `DEPLOYMENT` ou `ALL`. Les relations implicites restent dans le modèle et ne sont pas évaluées par défaut.
+
 ### 5.5 Résultats
 
-Chaque résultat contient : `rule_id`, nom, catégorie, sévérité, statut, message, élément ou relation concerné, preuve, champs manquants éventuels et recommandation.
+Chaque résultat contient : `rule_id`, nom, version, sévérité, statut, message, description, recommandation, `findings` structurés, identifiants d'éléments/relations et contexte. Un résultat est produit par règle ; les findings portent le détail par élément ou relation.
 
 Le moteur ne doit jamais être influencé par l'IA. Les résultats IA restent dans une section distincte du rapport.
 
 ### 5.6 Quality gate
 
-- Par défaut, seules les violations `CRITICAL` bloquent la CI.
-- Les violations `HIGH` peuvent bloquer la CI via configuration explicite.
-- Les niveaux inférieurs sont signalés sans bloquer.
-- Les erreurs `ERROR` du moteur doivent être traitées comme des erreurs de configuration ou de code et faire échouer le contrôle.
+- La politique du projet est définie dans `rules/quality-gate.yaml` : `CRITICAL` et `HIGH` bloquent.
+- Le défaut du domaine reste `CRITICAL` seul ; `HIGH` est activé par configuration.
+- `INCONCLUSIVE` est non bloquant par défaut, configurable via `fail_on_inconclusive`.
+- Les erreurs `ERROR` bloquent toujours, indépendamment de la politique.
+- Le statut global est distinct du gate : un `FAIL` non bloquant produit un statut global `FAIL` et un gate `PASS`.
 
 ---
 
@@ -288,6 +296,9 @@ Règles minimales, applicables à tout code futur :
 - Test statique des règles d'import entre couches (`tests/unit/test_architecture_imports.py`).
 - Test symlink ignoré sous Windows sans privilège de lien symbolique ; exécuté avec succès dans le conteneur Linux.
 - Suite complète exécutée dans l'image Docker avec le vrai WAR.
+- Tests du catalogue YAML : YAML invalide, champs manquants, doublons, types inconnus, paramètres invalides, quality gate invalide.
+- Tests des règles : `PASS`, `FAIL`, `INCONCLUSIVE`, `NOT_APPLICABLE`, `ERROR`, relations explicites/implicites, quality gate.
+- Tests d'intégration M3 sur les cinq exemples avec le vrai WAR.
 
 ### Règles
 
@@ -314,23 +325,24 @@ Une tâche est terminée lorsque :
 
 ## 10. Commandes du projet
 
-Les commandes M1/M2 sont opérationnelles et ont été exécutées avec succès. Les commandes M5/M6 restent à définir.
+Les commandes M1/M2/M3 sont opérationnelles et ont été exécutées avec succès. Les commandes M5/M6 restent à définir.
 
 | Commande | Milestone | Statut |
 |---|---|---|
 | `uv sync --all-groups` | M1 | Testé |
-| `uv run pytest -m "not integration"` | M1/M2 | Testé |
-| `uv run pytest -m integration` | M2 | Testé (WAR réel) |
-| `uv run pytest` | M1/M2 | Testé |
-| `uv run ruff check .` | M1/M2 | Testé |
-| `uv run ruff format --check .` | M1/M2 | Testé |
-| `uv run mypy src tests` | M1/M2 | Testé |
+| `uv run pytest -m "not integration"` | M1/M2/M3 | Testé |
+| `uv run pytest -m integration` | M2/M3 | Testé (WAR réel) |
+| `uv run pytest` | M1/M2/M3 | Testé |
+| `uv run ruff check .` | M1/M2/M3 | Testé |
+| `uv run ruff format --check .` | M1/M2/M3 | Testé |
+| `uv run mypy src tests` | M1/M2/M3 | Testé |
 | `uv run uvicorn architecture_guardian.main:app --reload` | M1 | Testé |
 | `uv run python scripts/install_structurizr.py` | M2 | Testé |
 | `uv run python scripts/smoke_load.py workspace.dsl` | M2 | Testé |
-| `docker build -t architecture-guardian:m2 .` | M2 | Testé |
-| `docker run --rm -p 8000:8000 architecture-guardian:m2` | M2 | Testé |
-| `docker compose up --build` | M2 | Testé |
+| `uv run python scripts/evaluate_architecture.py workspace.dsl` | M3 | Testé |
+| `docker build -t architecture-guardian:m3 .` | M3 | Testé |
+| `docker run --rm -p 8000:8000 architecture-guardian:m3` | M3 | Testé |
+| `docker compose up --build` | M2/M3 | Testé |
 | Lancement serveur MCP | M5 | À définir |
 | CLI `guardian` | M6 | À définir |
 
@@ -345,9 +357,9 @@ Ne jamais inventer une commande ou la présenter comme opérationnelle avant de 
 | Milestone | Objet |
 |---|---|
 | **M0** | Cadrage, architecture, ADR, spécifications, roadmap, `CLAUDE.md` |
-| **M1** | Socle technique Python, configuration, logging, health — implémenté, en attente de validation |
-| **M2** | Structurizr, validation DSL, export JSON, modèle C4 interne, image Docker — implémenté, en attente de validation |
-| **M3** | Moteur de règles YAML et catalogue initial |
+| **M1** | Socle technique Python, configuration, logging, health — terminé et validé |
+| **M2** | Structurizr, validation DSL, export JSON, modèle C4 interne, image Docker — terminé et validé |
+| **M3** | Moteur de règles YAML et catalogue initial — implémenté, en attente de validation |
 | **M4** | Analyse IA optionnelle, modèle configurable, choix du modèle après benchmark |
 | **M5** | Serveur MCP et comparaison déterministe |
 | **M6** | API REST, CLI et reporting JSON/HTML |
@@ -419,5 +431,6 @@ Pendant l'implémentation :
 - [README](README.md)
 - [Architecture cible](docs/architecture/architecture.md)
 - [Spécification MVP](docs/specifications/mvp.md)
+- [Documentation du moteur de règles](docs/rules.md)
 - [Roadmap](docs/roadmap.md)
 - [ADR](docs/decisions/)

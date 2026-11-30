@@ -1,6 +1,6 @@
 # Architecture cible — Architecture Guardian
 
-> **Statut :** architecture cible validée au Milestone 0. Le Milestone 1 a livré le socle technique. Le Milestone 2 implémente le chargement Structurizr et le modèle C4 interne ; il est en attente de validation. Le Milestone 3 n'est pas démarré.
+> **Statut :** architecture cible validée au Milestone 0. Les Milestones 1 et 2 sont validés. Le Milestone 3 implémente le moteur de règles déterministe ; il est en attente de validation. Le Milestone 4 n'est pas démarré.
 > Les choix marqués « à vérifier » ou « sous réserve » doivent être confirmés aux milestones concernés.
 
 ---
@@ -178,7 +178,7 @@ interfaces ──► application ──► domain
 
 ### Règles et résultats
 
-- `RuleDefinition` : métadonnées de la règle (id, name, description, version, owner, dates, standard_ref, category, type, severity, enabled, params, recommendation).
+- `RuleDefinition` : métadonnées de la règle (id, name, description, version, owner, dates, standard, category, rule_type, severity, enabled, parameters, recommendation).
 - `Rule` : protocole d'évaluation pure, sans I/O.
 - `RuleResult` : rule_id, severity, status, message, élément/relation concerné, preuve, champs manquants, recommandation.
 - `ValidationReport` : résultats + synthèse + politique de qualité.
@@ -190,6 +190,16 @@ interfaces ──► application ──► domain
 - `ConsolidatedReport` : résultats déterministes, analyse IA, recommandations, synthèse, métadonnées de traçabilité.
 - `ArchitectureComparison` : éléments et relations ajoutés, supprimés, modifiés, ainsi que les `possible_renames` ambigus.
 
+### Règles et évaluation
+
+- `RuleDefinition` : métadonnées YAML normalisées, sévérité, activation, paramètres.
+- `Rule` : protocole d'évaluation pure.
+- `RuleResult` : statut, sévérité, message, recommandation, findings et contexte.
+- `Finding` : sujet `ELEMENT`, `RELATIONSHIP`, `ARCHITECTURE` ou `RULE`.
+- `RelationshipOrigin` / `RelationshipScope` : explicite, implicite, déploiement, toutes.
+- `QualityGatePolicy` / `QualityGateResult` : politique et décision de gate.
+- `EvaluationSummary` / `EvaluationReport` : compteurs, statut global et traçabilité.
+
 ---
 
 ## 6. Ports et adaptateurs
@@ -197,7 +207,7 @@ interfaces ──► application ──► domain
 | Port | Responsabilité | Adaptateur MVP |
 |---|---|---|
 | `ArchitectureLoader` | Valider, exporter et charger un workspace en modèle interne | `StructurizrArchitectureLoader` + `JsonWorkspaceMapper` |
-| `RuleCatalog` | Charger les définitions YAML | `YamlRuleCatalog` |
+| `RuleCatalogLoader` | Charger et valider le catalogue YAML | `YamlRuleCatalogLoader` + `RuleRegistry` |
 | `AIAnalyzer` | Produire une analyse qualitative | `AnthropicAIAnalyzer`, `MockAIAnalyzer` |
 | `ReportWriter` | Écrire le rapport JSON | `JsonReportWriter` |
 | `ReportRenderer` | Produire le HTML | `JinjaHtmlReportRenderer` |
@@ -212,6 +222,8 @@ interfaces ──► application ──► domain
 - Aucun type Structurizr, Anthropic ou MCP ne traverse un port.
 - L'`ArchitectureLoader` encapsule totalement Structurizr : le domaine ne sait pas que Structurizr existe.
 - Le use case `LoadArchitecture` dépend uniquement du port `ArchitectureLoader`.
+- Le use case `EvaluateArchitecture` dépend de `ArchitectureLoader`, `RuleCatalogLoader`, `RuleEngine` et `QualityGateEvaluator`.
+- Le domaine des règles ne dépend ni de PyYAML, ni de Pydantic, ni de Structurizr.
 
 ---
 
@@ -294,6 +306,27 @@ Diagnostics structurés : `MISSING_ARCHITECTURE_ID`, `MISSING_TECHNOLOGY`, `MISS
 
 Limites : les collections `customElements` et `softwareSystemInstances` ne sont pas mappées ; la documentation et la configuration Structurizr ne sont pas dupliquées ; les propriétés visuelles des vues (positions, styles, `automaticLayout`, flags de frontières) ne sont pas mappées ; les identifiants Structurizr ne sont pas garantis stables entre exports, d'où la convention `architecture.id`.
 
+### 7.6 Évaluation déterministe
+
+```text
+Script / future interface
+  → EvaluateArchitecture
+      → ArchitectureLoader.load(source)
+      → RuleCatalogLoader.load()
+      → filtrage des règles enabled
+      → RuleEngine.evaluate(model, rules)
+          → un RuleResult par règle
+          → exception d'évaluateur → RuleResult ERROR
+      → EvaluationSummary.from_results
+      → QualityGateEvaluator.evaluate(results, policy)
+  → EvaluationReport
+```
+
+- Les relations implicites restent dans le modèle mais sont exclues par défaut des règles de relations (`relationship_scope: EXPLICIT`).
+- Les erreurs d'exécution deviennent des résultats `ERROR` et bloquent toujours le gate.
+- Le statut global est distinct du quality gate.
+- Aucun appel IA dans ce flux.
+
 ---
 
 ## 8. Sécurité
@@ -335,16 +368,17 @@ Limites : les collections `customElements` et `softwareSystemInstances` ne sont 
 
 ### Docker
 
-Implémenté et testé au M2. Réutilisé par la CI au M7.
+Implémenté et testé aux M2/M3. Réutilisé par la CI au M7.
 
 - Image applicative basée sur `python:3.13-slim`.
 - JRE OpenJDK 21 ajouté à l'image.
 - War Structurizr épinglé et vérifié par SHA-256 au build.
+- Catalogue `rules/` embarqué et monté en lecture seule dans Compose.
 - Utilisateur non-root `guardian`.
 - Volumes pour `architecture/`, `rules/` et `reports/`.
 - `docker-compose.yml` pour l'exécution locale.
 - Healthcheck Docker sur `GET /health`.
-- Taille observée : environ 987 Mo (WAR et JRE inclus).
+- Taille observée : environ 988 Mo (WAR et JRE inclus).
 
 ### CI/CD
 
@@ -391,8 +425,10 @@ Une nouvelle interface (par exemple un client web) doit appeler les cas d'utilis
 
 ## 11. Limites et hypothèses
 
-- Le socle M1 couvre la configuration, le logging, la gestion d'erreurs REST et le health check. Le M2 ajoute le chargement Structurizr et le modèle C4 interne. Aucune règle, IA, MCP ou CLI n'est encore implémentée.
+- Le socle M1 couvre la configuration, le logging, la gestion d'erreurs REST et le health check. Le M2 ajoute le chargement Structurizr et le modèle C4 interne. Le M3 ajoute le moteur de règles déterministe. Aucune IA, MCP ou CLI définitive n'est encore implémentée.
 - Le MVP consomme le JSON officiel exporté par Structurizr. Les constructions C4 non mappées sont signalées par diagnostics, jamais inventées.
+- Les règles travaillent sur le modèle interne, jamais sur le DSL ou le JSON brut.
+- Les relations implicites Structurizr sont conservées mais exclues par défaut des règles métier.
 - Les règles s'appuient sur des conventions de tags et de propriétés documentées dans la spécification MVP.
 - La comparaison est structurelle et déterministe ; elle ne détecte pas de changement sémantique.
 - La comparaison privilégie les identifiants stables ; sans identifiant, un renommage peut rester ambigu et est exposé dans `possible_renames`.

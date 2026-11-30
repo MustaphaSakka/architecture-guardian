@@ -1,6 +1,6 @@
 # Roadmap — Architecture Guardian
 
-> **Statut :** Milestones 0 et 1 validés. Milestone 2 implémenté, en attente de validation. Le Milestone 3 n'est pas démarré.
+> **Statut :** Milestones 0, 1 et 2 validés. Milestone 3 implémenté, en attente de validation. Le Milestone 4 n'est pas démarré.
 > Chaque milestone doit être validé avant de passer au suivant. Claude Code ne doit pas anticiper un milestone ultérieur sans demande explicite.
 
 ---
@@ -78,7 +78,7 @@
 
 ### M2 — Intégration Structurizr et modèle C4
 
-**Statut :** implémenté, en attente de validation.
+**Statut :** terminé et validé.
 
 **Objectif :** valider un workspace DSL et le convertir en modèle interne.
 
@@ -123,33 +123,41 @@
 
 ### M3 — Moteur de règles
 
+**Statut :** implémenté, en attente de validation.
+
 **Objectif :** exécuter des règles déterministes configurables.
 
 **Livrables :**
 
-- Schéma YAML enrichi et validation Pydantic.
-- `RuleCatalog` / `YamlRuleCatalog`.
-- Registre d'évaluateurs.
-- Cinq règles : SEC-001, DB-001, API-001, ARCH-001, ARCH-002.
+- Schéma YAML enrichi et validation Pydantic stricte.
+- `RuleCatalogLoader` / `YamlRuleCatalogLoader`.
+- Registre `rule_type → évaluateur`.
+- Huit règles : SEC-001, DB-001, API-001, ARCH-001, ARCH-002, ARCH-003, DOC-001, TECH-001.
 - Moteur de règles pur, sans I/O.
-- Modèle de résultats et synthèse.
-- Quality policy : `CRITICAL` bloquant par défaut, `HIGH` configurable.
-- Commande de validation (CLI ou script interne).
+- Résultats `RuleResult` / `Finding`, synthèse et statut global.
+- Quality gate configurable via `rules/quality-gate.yaml`.
+- Relations explicites, implicites et de déploiement classifiées.
+- Script de démonstration `scripts/evaluate_architecture.py`.
+- Exemples conforme, non conforme, incomplet et minimal.
 
 **Tests :**
 
-- Table-driven tests par règle.
-- Cas `PASS`, `FAIL`, `INCONCLUSIVE`, `NOT_APPLICABLE`.
-- Modèle conforme → aucune violation bloquante.
-- Modèle non conforme → violations attendues.
+- Catalogue valide, YAML invalide, champs manquants, doublons, types inconnus, paramètres invalides, quality gate invalide.
+- Cas `PASS`, `FAIL`, `INCONCLUSIVE`, `NOT_APPLICABLE`, `ERROR`.
+- Relations explicites et implicites.
+- Quality gate : CRITICAL, HIGH bloquant/non bloquant, INCONCLUSIVE, ERROR.
+- Modèle conforme, non conforme, incomplet, sans relations, éléments externes.
 - Ajout d'une règle de test sans modification du moteur.
+- Tests d'intégration M3 avec le vrai WAR.
 
 **Critère de sortie :**
 
 - Les règles sont externalisées en YAML.
 - Le moteur ne connaît pas le contenu métier des règles.
 - Les informations manquantes produisent `INCONCLUSIVE`, pas `FAIL` abusif.
-- Le quality gate fonctionne.
+- Le quality gate fonctionne et est configurable.
+- Les cinq exemples produisent les résultats documentés.
+- Aucune dépendance IA dans le chemin de conformité.
 
 ---
 

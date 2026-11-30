@@ -6,6 +6,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PATH="/app/.venv/bin:$PATH" \
     GUARDIAN_WORKSPACE_ROOT=/app/architecture \
+    GUARDIAN_RULES_DIR=/app/rules \
     GUARDIAN_STRUCTURIZR_WAR_PATH=/opt/structurizr/structurizr-2026.09.19.war \
     GUARDIAN_STRUCTURIZR_TIMEOUT_SECONDS=120
 
@@ -23,6 +24,7 @@ COPY scripts ./scripts
 RUN uv sync --frozen --no-dev
 
 COPY architecture ./architecture
+COPY rules ./rules
 RUN python scripts/install_structurizr.py --dest "$GUARDIAN_STRUCTURIZR_WAR_PATH"
 
 RUN useradd --create-home --uid 10001 guardian \

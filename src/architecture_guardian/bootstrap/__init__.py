@@ -5,9 +5,15 @@ from architecture_guardian.bootstrap.architecture import (
     create_architecture_loader,
     create_load_architecture,
 )
+from architecture_guardian.bootstrap.rules import (
+    create_evaluate_architecture,
+    create_rule_catalog_loader,
+)
 
 __all__ = [
     "create_application",
     "create_architecture_loader",
+    "create_evaluate_architecture",
     "create_load_architecture",
+    "create_rule_catalog_loader",
 ]

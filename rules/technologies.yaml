@@ -1,0 +1,40 @@
+version: "1"
+
+rules:
+  - id: DB-001
+    name: Technologies de base de données autorisées
+    description: Seules PostgreSQL et MariaDB sont autorisées pour les bases du système.
+    version: "1.0.0"
+    owner: architecture-governance
+    created_at: "2026-11-29"
+    updated_at: "2026-11-30"
+    standard: "ADR-003 / Data Technology Standard"
+    category: technology
+    rule_type: allowed_database_technology
+    severity: HIGH
+    enabled: true
+    parameters:
+      database_tags:
+        - database
+      allowed_technologies:
+        - PostgreSQL
+        - MariaDB
+    recommendation: Remplacer la technologie par PostgreSQL ou MariaDB, ou documenter une dérogation.
+
+  - id: TECH-001
+    name: Technologie déclarée
+    description: Les containers et composants doivent déclarer leur technologie.
+    version: "1.0.0"
+    owner: architecture-governance
+    created_at: "2026-11-29"
+    updated_at: "2026-11-30"
+    standard: "M0 Specification / C4 Documentation"
+    category: technology
+    rule_type: technologies_present
+    severity: LOW
+    enabled: true
+    parameters:
+      element_types:
+        - CONTAINER
+        - COMPONENT
+    recommendation: Déclarer la technologie de chaque container et composant.

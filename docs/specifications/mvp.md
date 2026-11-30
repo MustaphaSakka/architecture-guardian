@@ -1,6 +1,6 @@
 # Spécification du MVP — Architecture Guardian
 
-> **Statut :** spécification de cadrage du Milestone 0. Le Milestone 1 a livré le socle technique. Le Milestone 2 implémente le chargement Structurizr et le modèle C4 interne ; il est en attente de validation. Les règles métier restent à réaliser au M3.
+> **Statut :** spécification de cadrage du Milestone 0. Les Milestones 1 et 2 sont validés. Le Milestone 3 implémente le moteur de règles déterministe ; il est en attente de validation. Le Milestone 4 n'est pas démarré.
 > Les choix techniques sont marqués selon leur statut : **Validé**, **Validé sous réserve**, **À vérifier**, **En attente de décision**.
 
 ---
@@ -77,6 +77,8 @@ Le MVP doit permettre à un architecte de :
 - Ne jamais appeler l'IA depuis le moteur.
 - Permettre l'ajout d'une instance de règle par YAML seul.
 - Permettre l'ajout d'un nouveau type via un évaluateur et un enregistrement, sans modifier l'orchestration.
+
+**Statut :** implémenté au M3 (`EvaluateArchitecture`, catalogue YAML, moteur, quality gate). Voir [docs/rules.md](../rules.md).
 
 ### F4 — Analyse IA optionnelle
 
@@ -166,6 +168,9 @@ Pour API-001, le protocole est lu en priorité dans la propriété `protocol` de
 | **API-001** | Protocoles de communication autorisés | Communication | `MEDIUM` | Les relations container → container doivent utiliser un protocole autorisé (`HTTPS`, `GRPC`, `AMQP`, `JDBC`). Protocole absent → `INCONCLUSIVE`. Protocole non autorisé → `FAIL`. |
 | **ARCH-001** | Vues C4 obligatoires | Documentation | `MEDIUM` | Les vues `systemContext` et `container` doivent être présentes. Vue absente → `FAIL`. |
 | **ARCH-002** | Dépendances directes interdites | Dépendances | `HIGH` | Les relations directes correspondant à une paire source/destination interdite produisent `FAIL`. Sélecteurs absents du modèle → `NOT_APPLICABLE`. |
+| **ARCH-003** | Identifiants d'architecture | Architecture | `LOW` | `architecture.id` attendu sur les éléments et relations explicites. Désactivée par défaut. |
+| **DOC-001** | Descriptions présentes | Documentation | `LOW` | Les éléments et relations explicites doivent être décrits. |
+| **TECH-001** | Technologie déclarée | Technologie | `LOW` | Les containers et composants doivent déclarer leur technologie. |
 
 ### Statuts
 
@@ -177,10 +182,12 @@ Pour API-001, le protocole est lu en priorité dans la propriété `protocol` de
 
 ### Quality gate
 
-- Par défaut : seules les violations `CRITICAL` bloquent.
-- `HIGH` peut bloquer via `GUARDIAN_FAIL_ON=CRITICAL,HIGH`.
+- Défaut du domaine : seules les violations `CRITICAL` bloquent.
+- Politique du projet : `rules/quality-gate.yaml` bloque `CRITICAL` et `HIGH`.
+- `INCONCLUSIVE` est non bloquant par défaut, configurable via `fail_on_inconclusive`.
 - Les autres niveaux sont signalés.
-- Les erreurs `ERROR` font échouer le contrôle.
+- Les erreurs `ERROR` bloquent toujours, indépendamment de la politique.
+- Le statut global est distinct du quality gate.
 
 ---
 
@@ -199,14 +206,16 @@ rules:
     owner: architecture-governance
     created_at: "2026-11-29"
     updated_at: "2026-11-29"
-    standard_ref: "ADR-003 / Standard Data"
+    standard: "ADR-003 / Standard Data"
     category: technology
-    type: allowed_database_technology
+    rule_type: allowed_database_technology
     severity: HIGH
     enabled: true
     recommendation: "Remplacer la technologie par PostgreSQL ou MariaDB, ou documenter une dérogation."
-    params:
-      allowed:
+    parameters:
+      database_tags:
+        - database
+      allowed_technologies:
         - PostgreSQL
         - MariaDB
 ```
@@ -536,7 +545,10 @@ Sections obligatoires :
 | Tests | pytest 9.2.0, pytest-asyncio 1.5.0 | **Validé** | Installés et exécutés au M1 |
 | Client de test | httpx2 2.16.2 | **Validé** | Starlette 1.10 déprécie httpx pour son TestClient |
 | Qualité | Ruff 0.17.6, MyPy 2.4.1 | **Validé** | Installés et exécutés au M1 |
-| Docker | Image Python 3.13 + JRE 21 + war | **Validé** | Image construite, lancée et testée au M2 (health, chargement DSL, tests) |
+| PyYAML | 6.0.4 | **Validé** | Chargement et validation du catalogue au M3 |
+| Moteur de règles | 8 règles, 5 statuts, relations explicites/implicites | **Validé** | Implémenté et testé au M3 |
+| Quality gate | `CRITICAL` + `HIGH` bloquants dans la politique projet | **Validé** | Implémenté et testé au M3 |
+| Docker | Image Python 3.13 + JRE 21 + war + règles | **Validé** | Image construite, lancée et testée aux M2/M3 |
 | GitLab CI | Pipeline complète | **En attente** | Runner/registry à confirmer au M7 ; ne bloque pas M1-M6 |
 | Règles YAML enrichies | Métadonnées complètes | **Validé** | Demande explicite |
 | IA opt-in | Désactivée par défaut | **Validé** | Demande explicite |
@@ -545,7 +557,6 @@ Sections obligatoires :
 | Stratégie de matching | `architecture.id`, puis identifiant Structurizr, puis clé naturelle ; `possible_renames` pour les cas ambigus | **Validé** | Documentée en section 8 ; tests M5 |
 | Endpoint REST `/compare` | Ajouté | **Validé** | Parité REST / MCP / CLI ; même cas d'utilisation |
 | Appels IA réels avant M4 | Aucun | **Validé** | Mode mock pour M1-M3 |
-| Quality gate | `CRITICAL` bloquant, `HIGH` configurable | **Validé** | Mission |
 | Persistance | Aucune dans le MVP | **Validé** | Mission |
 | Architecture Drift | Hors MVP, évolution prévue | **Validé** | Demande explicite |
 | Agent utilisant MCP | Évolution future, non implémentée | **Validé** | Demande explicite |

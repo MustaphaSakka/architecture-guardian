@@ -46,6 +46,7 @@ class Settings(BaseSettings):
     port: int = Field(default=8000, ge=1, le=65535)
 
     workspace_root: Path = Field(default=Path("architecture"))
+    rules_dir: Path = Field(default=Path("rules"))
     structurizr_war_path: Path = Field(
         default_factory=lambda: Path("tools") / "structurizr" / STRUCTURIZR_WAR_FILENAME
     )

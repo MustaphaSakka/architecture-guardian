@@ -20,6 +20,7 @@ _FORBIDDEN_IMPORTS: dict[str, set[str]] = {
         "pydantic_settings",
         "starlette",
         "uvicorn",
+        "yaml",
     },
     "application": {
         "architecture_guardian.infrastructure",
@@ -28,6 +29,7 @@ _FORBIDDEN_IMPORTS: dict[str, set[str]] = {
         "anthropic",
         "fastapi",
         "mcp",
+        "yaml",
     },
     "infrastructure": {
         "architecture_guardian.interfaces",

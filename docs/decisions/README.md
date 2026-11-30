@@ -14,6 +14,7 @@ Les ADR documentent les décisions structurantes d'Architecture Guardian. Une d�
 | [ADR-008](ADR-008-securite-gouvernance.md) | Sécurité et gouvernance par conception | Accepté |
 | [ADR-009](ADR-009-rapport-tracabilite.md) | Rapport JSON canonique et HTML dérivé | Accepté |
 | [ADR-010](ADR-010-comparaison-deterministe.md) | Comparaison déterministe de deux architectures | Accepté |
+| [ADR-011](ADR-011-moteur-regles-extensible.md) | Moteur de règles extensible et relations Structurizr | Accepté |
 
 ## Format
 

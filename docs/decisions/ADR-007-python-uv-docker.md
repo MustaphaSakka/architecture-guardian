@@ -49,17 +49,18 @@ Le poste local ne dispose que de Python 3.10.1, insuffisant pour FastAPI 0.165 (
 | PyYAML | 6.0.4 | ≥ 3.10 |
 | httpx2 | 2.16.2 | ≥ 3.11 |
 
-Les métadonnées PyPI de ces versions ont été vérifiées au M0. Les dépendances du socle M1/M2 (FastAPI, Pydantic, pydantic-settings, Uvicorn, pytest, Ruff, MyPy, httpx2) ont été installées et testées. Anthropic, MCP, Jinja2 et PyYAML restent à installer aux milestones concernés. `httpx2` remplace `httpx` pour le `TestClient` de Starlette 1.10, qui déprécie l'ancien client HTTP.
+Les métadonnées PyPI de ces versions ont été vérifiées au M0. Les dépendances du socle M1/M2/M3 (FastAPI, Pydantic, pydantic-settings, Uvicorn, pytest, Ruff, MyPy, httpx2, PyYAML) ont été installées et testées. Anthropic, MCP et Jinja2 restent à installer aux milestones concernés. `httpx2` remplace `httpx` pour le `TestClient` de Starlette 1.10, qui déprécie l'ancien client HTTP.
 
-### Vérifications Docker au M2
+### Vérifications Docker aux M2/M3
 
-- Image construite avec `python:3.13-slim`, OpenJDK 21 et le WAR vérifié.
+- Image construite avec `python:3.13-slim`, OpenJDK 21, le WAR vérifié et les règles YAML.
 - Exécution non-root : `uid=10001(guardian)`.
 - Healthcheck Docker : `healthy`.
 - Chargement réel dans le conteneur : 22 éléments, 20 relations, 4 vues.
+- Évaluation réelle dans le conteneur : 7 règles actives, gate PASS sur le workspace complet.
 - DSL invalide dans le conteneur : code `DSL_VALIDATION_FAILED`.
-- Suite complète dans le conteneur : `72 passed`.
-- Taille observée : environ 987 Mo.
+- Suite complète dans le conteneur : `116 passed` après M3.
+- Taille observée : environ 988 Mo.
 
 ## Alternatives étudiées
 

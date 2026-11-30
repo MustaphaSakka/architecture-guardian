@@ -10,10 +10,12 @@ services:
       GUARDIAN_ENVIRONMENT: development
       GUARDIAN_LOG_LEVEL: INFO
       GUARDIAN_WORKSPACE_ROOT: /app/architecture
+      GUARDIAN_RULES_DIR: /app/rules
       GUARDIAN_STRUCTURIZR_WAR_PATH: /opt/structurizr/structurizr-2026.09.19.war
       GUARDIAN_STRUCTURIZR_TIMEOUT_SECONDS: "120"
     volumes:
       - ./architecture:/app/architecture:ro
+      - ./rules:/app/rules:ro
       - ./reports:/app/reports
     healthcheck:
       test:

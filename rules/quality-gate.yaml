@@ -1,0 +1,7 @@
+version: "1"
+
+# Project policy: CRITICAL and HIGH violations block. INCONCLUSIVE is advisory.
+blocking_severities:
+  - CRITICAL
+  - HIGH
+fail_on_inconclusive: false

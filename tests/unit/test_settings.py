@@ -22,6 +22,7 @@ _GUARDIAN_ENV_VARS = (
     "GUARDIAN_HOST",
     "GUARDIAN_PORT",
     "GUARDIAN_WORKSPACE_ROOT",
+    "GUARDIAN_RULES_DIR",
     "GUARDIAN_STRUCTURIZR_WAR_PATH",
     "GUARDIAN_STRUCTURIZR_WAR_SHA256",
     "GUARDIAN_STRUCTURIZR_JAVA_EXECUTABLE",
@@ -52,6 +53,7 @@ def test_settings_defaults(
     assert settings.host == "127.0.0.1"
     assert settings.port == 8000
     assert settings.workspace_root == Path("architecture")
+    assert settings.rules_dir == Path("rules")
     assert settings.structurizr_war_path == (
         Path("tools") / "structurizr" / STRUCTURIZR_WAR_FILENAME
     )
