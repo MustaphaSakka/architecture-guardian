@@ -12,6 +12,7 @@ import pytest
 from pydantic import SecretStr
 
 from architecture_guardian.application.services import AnalysisContextBuilder
+from architecture_guardian.application.services.analysis_payload import analysis_request_json
 from architecture_guardian.domain.analysis import (
     AnalysisErrorCode,
     AnalysisStatus,
@@ -172,6 +173,7 @@ async def test_missing_key_returns_not_configured_without_network_call() -> None
 
     assert report.status is AnalysisStatus.FAILED
     assert report.error_code is AnalysisErrorCode.AI_NOT_CONFIGURED
+    assert report.metadata.context_characters == 0
     assert transport.calls == []
 
 
@@ -215,10 +217,13 @@ async def test_json_object_response_format_is_optional() -> None:
 async def test_success_parses_structured_report_and_ignores_reasoning() -> None:
     transport = FakeTransport(HttpResponse(200, _body(_content())))
     provider = OpenCodeGoArchitectureAnalysisProvider(_config(), transport=transport)
+    request = _request()
 
-    report = await provider.analyze(_request())
+    report = await provider.analyze(request)
 
     assert report.status is AnalysisStatus.COMPLETED
+    assert report.metadata.context_characters == len(analysis_request_json(request))
+    assert report.metadata.context_characters > 0
     assert report.summary == "Synthese qualitative"
     assert report.overall_assessment is not None
     assert report.overall_assessment.value == "CONCERNS"
@@ -310,6 +315,7 @@ async def test_http_errors_are_mapped_without_retry(
 
     assert report.status is AnalysisStatus.FAILED
     assert report.error_code is expected
+    assert report.metadata.context_characters > 0
     assert len(transport.calls) == 1
     assert "sensitive provider body" not in (report.error_message or "")
     assert "test-key" not in (report.error_message or "")

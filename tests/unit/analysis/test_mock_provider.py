@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from architecture_guardian.application.services import AnalysisContextBuilder
+from architecture_guardian.application.services.analysis_payload import analysis_request_json
 from architecture_guardian.domain.analysis import (
     AnalysisErrorCode,
     AnalysisStatus,
@@ -50,6 +51,8 @@ async def test_mock_derives_risks_from_fail_and_error() -> None:
     report = await MockArchitectureAnalysisProvider().analyze(request)
 
     assert report.status is AnalysisStatus.COMPLETED
+    assert report.metadata.context_characters == len(analysis_request_json(request))
+    assert report.metadata.context_characters > 0
     assert report.overall_assessment is OverallAssessment.CRITICAL_RISKS
     assert len(report.risks) == 2
     assert len(report.recommendations) == 2

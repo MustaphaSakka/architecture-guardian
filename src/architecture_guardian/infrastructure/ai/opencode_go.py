@@ -10,13 +10,16 @@ import json
 import logging
 import time
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Literal
 from urllib.parse import urlparse
 
 import httpx2
 from pydantic import SecretStr, ValidationError
 
+from architecture_guardian.application.services.analysis_payload import (
+    analysis_request_characters,
+)
 from architecture_guardian.domain.analysis import (
     AnalysisErrorCode,
     AnalysisHypothesis,
@@ -103,6 +106,7 @@ class OpenCodeGoArchitectureAnalysisProvider:
                 self._metadata(0),
             )
 
+        context_characters = analysis_request_characters(request)
         try:
             response = await self._transport.post(
                 self._chat_completions_url(),
@@ -111,29 +115,57 @@ class OpenCodeGoArchitectureAnalysisProvider:
                 timeout_seconds=self._config.timeout_seconds,
             )
         except httpx2.TimeoutException:
-            return self._error_report(
-                AnalysisErrorCode.AI_TIMEOUT,
-                "Le fournisseur IA n'a pas repondu dans le delai configure.",
-                self._metadata(self._elapsed_ms(started)),
+            return self._with_context_characters(
+                self._error_report(
+                    AnalysisErrorCode.AI_TIMEOUT,
+                    "Le fournisseur IA n'a pas repondu dans le delai configure.",
+                    self._metadata(self._elapsed_ms(started)),
+                ),
+                context_characters,
             )
         except httpx2.RequestError:
-            return self._error_report(
-                AnalysisErrorCode.AI_PROVIDER_UNAVAILABLE,
-                "Le fournisseur IA est injoignable.",
-                self._metadata(self._elapsed_ms(started)),
+            return self._with_context_characters(
+                self._error_report(
+                    AnalysisErrorCode.AI_PROVIDER_UNAVAILABLE,
+                    "Le fournisseur IA est injoignable.",
+                    self._metadata(self._elapsed_ms(started)),
+                ),
+                context_characters,
             )
         except Exception as exc:
             logger.error("OpenCode Go transport raised %s", type(exc).__name__)
-            return self._error_report(
-                AnalysisErrorCode.AI_UNEXPECTED_ERROR,
-                "Le fournisseur IA a leve une erreur inattendue.",
-                self._metadata(self._elapsed_ms(started)),
+            return self._with_context_characters(
+                self._error_report(
+                    AnalysisErrorCode.AI_UNEXPECTED_ERROR,
+                    "Le fournisseur IA a leve une erreur inattendue.",
+                    self._metadata(self._elapsed_ms(started)),
+                ),
+                context_characters,
             )
 
         duration_ms = self._elapsed_ms(started)
         if response.status_code != 200:
-            return self._http_error(response.status_code, duration_ms)
-        return self._parse_success(response, duration_ms)
+            return self._with_context_characters(
+                self._http_error(response.status_code, duration_ms),
+                context_characters,
+            )
+        return self._with_context_characters(
+            self._parse_success(response, duration_ms),
+            context_characters,
+        )
+
+    @staticmethod
+    def _with_context_characters(
+        report: ArchitectureAnalysisReport,
+        context_characters: int,
+    ) -> ArchitectureAnalysisReport:
+        return replace(
+            report,
+            metadata=replace(
+                report.metadata,
+                context_characters=context_characters,
+            ),
+        )
 
     def _payload(self, request: ArchitectureAnalysisRequest) -> dict[str, object]:
         payload: dict[str, object] = {

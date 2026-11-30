@@ -28,6 +28,12 @@ _SKIPPED_CODES = {
     AnalysisErrorCode.AI_DISABLED,
     AnalysisErrorCode.AI_INSUFFICIENT_CONTEXT,
 }
+_NO_PROVIDER_REQUEST_CODES = {
+    AnalysisErrorCode.AI_DISABLED,
+    AnalysisErrorCode.AI_NOT_CONFIGURED,
+    AnalysisErrorCode.AI_INSUFFICIENT_CONTEXT,
+    AnalysisErrorCode.AI_CONTEXT_TOO_LARGE,
+}
 
 
 class AnalyzeArchitecture:
@@ -124,9 +130,12 @@ class AnalyzeArchitecture:
         report: ArchitectureAnalysisReport,
         request: ArchitectureAnalysisRequest,
     ) -> ArchitectureAnalysisReport:
+        context_characters = (
+            0 if report.error_code in _NO_PROVIDER_REQUEST_CODES else request.context_characters
+        )
         metadata = replace(
             report.metadata,
-            context_characters=request.context_characters,
+            context_characters=context_characters,
             context_truncated=request.context_truncated,
             omitted_elements=len(request.omitted_element_ids),
             omitted_relationships=len(request.omitted_relationship_ids),

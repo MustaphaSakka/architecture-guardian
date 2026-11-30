@@ -149,7 +149,7 @@ Le rapport M4 est séparé du rapport M3. Le script de démonstration vérifie e
 - `missing_information` : informations absentes et impact ;
 - `grounding_warnings` ;
 - `context_warnings` ;
-- `metadata` : fournisseur, modèle, version de prompt, format de réponse, durée, tokens, taille du contexte, omissions ;
+- `metadata` : fournisseur, modèle, version de prompt, format de réponse, durée, tokens, `context_characters`, omissions ;
 - `error_code` / `error_message` pour les statuts non complétés.
 
 Sources autorisées :
@@ -188,6 +188,21 @@ Stratégie de repli :
 4. refus contrôlé `AI_CONTEXT_TOO_LARGE` si même le contexte minimal dépasse la limite.
 
 Les troncations, omissions et expurgations sont reportées dans `context_warnings` et `metadata.context_truncated`.
+
+### Convention `context_characters`
+
+`context_characters` mesure la longueur en caractères Unicode du **bloc JSON d'architecture exact** inséré dans le prompt utilisateur, c'est-à-dire la chaîne produite par `analysis_request_json(request)`.
+
+Elle exclut :
+
+- le prompt système ;
+- les consignes utilisateur et les délimiteurs à nonce ;
+- les en-têtes HTTP ;
+- la réponse du modèle.
+
+Elle vaut `0` lorsqu'aucune requête provider n'a été tentée : IA désactivée, clé absente, contexte insuffisant ou contexte trop grand. Pour une requête effectivement tentée, y compris lorsqu'elle échoue en HTTP, la valeur correspond au contexte inclus dans la requête.
+
+`GUARDIAN_AI_MAX_INPUT_CHARS` borne cette même mesure. Le provider et le cas d'utilisation `AnalyzeArchitecture` réutilisent la même fonction de mesure ; aucune constante ni valeur artificielle n'est utilisée.
 
 ### Relations implicites
 
@@ -326,13 +341,14 @@ Tests hors réseau :
 - calcul de `grounded` ;
 - isolation des erreurs M4 ;
 - mode désactivé et mode mock ;
-- préservation du rapport M3 et du gate.
+- préservation du rapport M3 et du gate ;
+- mesure exacte de `context_characters` et propagation provider / use case.
 
 Commandes exécutées au 2026-11-30 :
 
 ```text
-uv run pytest -m "not integration"   → 169 passed, 1 skipped
-uv run pytest                        → 179 passed, 2 skipped
+uv run pytest -m "not integration"   → 171 passed, 1 skipped
+uv run pytest                        → 181 passed, 2 skipped
 uv run ruff check .                  → All checks passed
 uv run ruff format --check .         → 150 files already formatted
 uv run mypy src tests                → Success: no issues found in 126 source files

@@ -75,6 +75,16 @@ def _completed_report(
     )
 
 
+def _failed_report(code: AnalysisErrorCode) -> ArchitectureAnalysisReport:
+    return ArchitectureAnalysisReport(
+        status=AnalysisStatus.FAILED,
+        summary="Analyse fake en echec",
+        metadata=_metadata(),
+        error_code=code,
+        error_message="Analyse fake en echec",
+    )
+
+
 class RaisingContextBuilder(AnalysisContextBuilder):
     def build(self, report: EvaluationReport) -> ArchitectureAnalysisRequest:
         raise RuntimeError("context boom")
@@ -127,7 +137,7 @@ async def test_disabled_provider_returns_skipped_and_keeps_m3() -> None:
 
     assert report.status is AnalysisStatus.SKIPPED
     assert report.error_code is AnalysisErrorCode.AI_DISABLED
-    assert report.metadata.context_characters > 0
+    assert report.metadata.context_characters == 0
     assert evaluation is before
     assert evaluation.quality_gate.status.value == "PASS"
 
@@ -186,6 +196,16 @@ async def test_provider_error_is_isolated() -> None:
     assert report.error_code is AnalysisErrorCode.AI_TIMEOUT
     assert report.metadata.context_characters > 0
     assert evaluation.quality_gate.status.value == "PASS"
+
+
+async def test_not_configured_keeps_zero_context_characters() -> None:
+    provider = FakeProvider(_failed_report(AnalysisErrorCode.AI_NOT_CONFIGURED))
+
+    report = await _use_case(provider).execute(evaluation_report())
+
+    assert report.status is AnalysisStatus.FAILED
+    assert report.error_code is AnalysisErrorCode.AI_NOT_CONFIGURED
+    assert report.metadata.context_characters == 0
 
 
 async def test_unexpected_provider_error_is_isolated() -> None:

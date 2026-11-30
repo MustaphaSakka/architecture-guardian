@@ -107,12 +107,11 @@ def analysis_request_json(
 
 
 def analysis_request_characters(request: ArchitectureAnalysisRequest) -> int:
-    """Count compact serialized context characters for the input budget."""
-    return len(
-        json.dumps(
-            analysis_request_payload(request),
-            ensure_ascii=False,
-            sort_keys=True,
-            separators=(",", ":"),
-        )
-    )
+    """Count the exact architecture-context characters included in the prompt.
+
+    The measured value is the length of the JSON block produced by
+    :func:`analysis_request_json` and inserted verbatim into the user prompt.
+    It excludes the system prompt, user instructions, nonce delimiters, HTTP
+    headers and the model response.
+    """
+    return len(analysis_request_json(request))

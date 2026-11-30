@@ -11,6 +11,7 @@ import os
 import pytest
 
 from architecture_guardian.application.services import AnalysisContextBuilder
+from architecture_guardian.application.services.analysis_payload import analysis_request_json
 from architecture_guardian.domain.analysis import AnalysisStatus
 from architecture_guardian.infrastructure.ai import (
     OpenCodeGoArchitectureAnalysisProvider,
@@ -53,6 +54,7 @@ async def test_live_opencode_go_analysis() -> None:
     assert report.status is AnalysisStatus.COMPLETED, report.error_message
     assert report.summary.strip()
     assert report.metadata.provider == "opencode_go"
+    assert report.metadata.context_characters == len(analysis_request_json(request))
     assert report.metadata.context_characters > 0
     assert settings.opencode_api_key is not None
     assert settings.opencode_api_key.get_secret_value() not in repr(report)

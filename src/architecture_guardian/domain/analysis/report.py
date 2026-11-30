@@ -189,7 +189,13 @@ class GroundingWarning:
 
 @dataclass(frozen=True, slots=True)
 class AnalysisMetadata:
-    """Provider and context provenance for one analysis attempt."""
+    """Provider and context provenance for one analysis attempt.
+
+    ``context_characters`` is the length of the exact serialized architecture
+    context JSON block included in the provider request. It excludes the system
+    prompt, user instructions, nonce delimiters, HTTP headers and the model
+    response. It is 0 when no provider request was attempted.
+    """
 
     provider: str
     model: str

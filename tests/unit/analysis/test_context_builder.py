@@ -134,6 +134,13 @@ def test_context_refuses_empty_workspace() -> None:
     assert error.value.code is AnalysisErrorCode.AI_INSUFFICIENT_CONTEXT
 
 
+def test_context_characters_measure_exact_serialized_context() -> None:
+    request = AnalysisContextBuilder().build(evaluation_report())
+
+    assert request.context_characters == len(analysis_request_json(request))
+    assert request.context_characters > 0
+
+
 def test_context_has_deterministic_serialization() -> None:
     report = evaluation_report()
     builder = AnalysisContextBuilder()

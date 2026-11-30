@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+from architecture_guardian.application.services.analysis_payload import (
+    analysis_request_characters,
+)
 from architecture_guardian.domain.analysis import (
     AnalysisHypothesis,
     AnalysisMetadata,
@@ -109,6 +112,7 @@ class MockArchitectureAnalysisProvider:
                 model="mock",
                 prompt_version="mock-v1",
                 response_format="none",
+                context_characters=analysis_request_characters(request),
             ),
         )
 
