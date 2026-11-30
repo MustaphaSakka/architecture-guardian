@@ -1,6 +1,6 @@
 # Spécification du MVP — Architecture Guardian
 
-> **Statut :** spécification de cadrage du Milestone 0. Aucune fonctionnalité n'est encore implémentée.
+> **Statut :** spécification de cadrage du Milestone 0. Le Milestone 1 implémente uniquement le socle technique et `GET /health` ; les fonctionnalités métier restent à réaliser.
 > Les choix techniques sont marqués selon leur statut : **Validé**, **Validé sous réserve**, **À vérifier**, **En attente de décision**.
 
 ---
@@ -400,7 +400,8 @@ Un renommage avec identifiant stable est donc une **modification**, pas une supp
 | POST | `/api/v1/architectures/analyze` | Validation + analyse IA optionnelle |
 | POST | `/api/v1/architectures/compare` | Comparaison déterministe, même cas d'utilisation que MCP et CLI |
 | GET | `/api/v1/architectures/rules` | Catalogue des règles |
-| GET | `/api/v1/health` | Santé applicative |
+| GET | `/health` | Santé applicative — endpoint canonique M1 |
+| GET | `/api/v1/health` | Alias du contrat M0, même handler |
 
 ### Entrée de validation / analyse
 
@@ -522,16 +523,17 @@ Sections obligatoires :
 | Gestion dépendances | `uv` + `uv.lock` | **Validé** | `uv` 0.13.10 disponible |
 | Structurizr | Outil officiel 2026.09.19, validate + export JSON | **À vérifier** | Documentation et URL disponibles ; exécution réelle M2 ; ne pas considérer comme validée avant |
 | Java | Java 21+ ; Java 27 local | **À vérifier** | Test M2 ; repli Temurin 21 |
-| FastAPI | 0.165.0 | **Validé sous réserve** | PyPI : requires_python >=3.11 ; installation M1 |
-| Pydantic | 2.14.4 | **Validé sous réserve** | PyPI ; installation M1 |
-| pydantic-settings | 2.16.3 | **Validé sous réserve** | PyPI ; installation M1 |
-| Uvicorn | 0.55.0 | **Validé sous réserve** | PyPI ; installation M1 |
+| FastAPI | 0.165.0 | **Validé** | Installé et testé au M1 |
+| Pydantic | 2.14.4 | **Validé** | Installé et testé au M1 |
+| pydantic-settings | 2.16.3 | **Validé** | Installé et testé au M1 |
+| Uvicorn | 0.55.0 | **Validé** | Installé et testé au M1 |
 | Anthropic SDK | 2.14.0 | **À vérifier** | Clé présente, non testée ; smoke test M4 |
 | Modèle Anthropic | Configurable ; candidat `claude-opus-5-5` | **Reporté au M4** | Benchmark qualité / latence / coût ; effort également configurable |
 | MCP SDK | `mcp` 2.3.0, `MCPServer` | **À vérifier** | API v2 réelle à valider au M5 ; ne pas considérer comme validée avant |
-| Tests | pytest 9.2.0, pytest-asyncio 1.5.0 | **Validé sous réserve** | PyPI ; installation M1 |
-| Qualité | Ruff 0.17.6, MyPy 2.4.1 | **Validé sous réserve** | PyPI ; installation M1 |
-| Docker | Image Python 3.13 + JRE 21 + war | **À vérifier** | Daemon arrêté ; M1/M2 |
+| Tests | pytest 9.2.0, pytest-asyncio 1.5.0 | **Validé** | Installés et exécutés au M1 |
+| Client de test | httpx2 2.16.2 | **Validé** | Starlette 1.10 déprécie httpx pour son TestClient |
+| Qualité | Ruff 0.17.6, MyPy 2.4.1 | **Validé** | Installés et exécutés au M1 |
+| Docker | Image Python 3.13 + JRE 21 + war | **Reporté au M2** | Daemon arrêté ; non requis par les critères M1 ; réalisée avec le runtime Structurizr |
 | GitLab CI | Pipeline complète | **En attente** | Runner/registry à confirmer au M7 ; ne bloque pas M1-M6 |
 | Règles YAML enrichies | Métadonnées complètes | **Validé** | Demande explicite |
 | IA opt-in | Désactivée par défaut | **Validé** | Demande explicite |

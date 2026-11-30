@@ -4,8 +4,8 @@
 
 Architecture Guardian analyse un modèle d'architecture C4 décrit en Structurizr DSL, exécute des règles de conformité déterministes, produit un rapport exploitable et propose une analyse qualitative optionnelle assistée par Claude.
 
-> **Statut :** Milestone 0 — cadrage et documentation. Le Milestone 1 n'est pas démarré.
-> Aucune fonctionnalité métier ni commande applicative n'est encore opérationnelle.
+> **Statut :** Milestone 1 — socle technique Python implémenté, en attente de validation.
+> Le socle expose uniquement `GET /health` et son alias `GET /api/v1/health`. Les fonctionnalités métier arrivent à partir du M2.
 
 ---
 
@@ -87,13 +87,29 @@ Règles de dépendance :
 
 Voir [docs/architecture/architecture.md](docs/architecture/architecture.md) pour les diagrammes C4 et le détail des flux.
 
+### Socle M1
+
+```text
+src/architecture_guardian/
+├── domain/                    # vide : concepts métier à venir
+├── application/dto.py         # identité applicative partagée
+├── infrastructure/
+│   ├── config/settings.py     # configuration pydantic-settings
+│   └── logging/               # logging stdlib + redaction
+├── interfaces/
+│   ├── rest/                  # FastAPI, routes, schémas, erreurs
+│   └── cli/                   # placeholder, commandes prévues au M6
+├── bootstrap/app.py           # composition root
+└── main.py                    # point d'entrée ASGI
+```
+
 ### Interfaces prévues
 
 REST, MCP et CLI exposent les mêmes cas d'utilisation, sans duplication de logique métier.
 
 | Interface | Contrats |
 |---|---|
-| REST | `POST /api/v1/architectures/validate`, `POST /api/v1/architectures/analyze`, `POST /api/v1/architectures/compare`, `GET /api/v1/architectures/rules`, `GET /api/v1/health` |
+| REST | `POST /api/v1/architectures/validate`, `POST /api/v1/architectures/analyze`, `POST /api/v1/architectures/compare`, `GET /api/v1/architectures/rules`, `GET /health` (canonique M1), `GET /api/v1/health` (alias M0) |
 | MCP | `get_architecture`, `validate_architecture`, `get_architecture_rules`, `analyze_architecture`, `compare_architectures` |
 | CLI | `validate`, `analyze`, `compare`, `report`, `rules` |
 
@@ -109,16 +125,17 @@ Versions vérifiées sur PyPI et la documentation officielle le **29/11/2026**. 
 |---|---|---|
 | Langage | Python 3.13 | **Validé** |
 | Gestion dépendances | `uv` + `uv.lock` | **Validé** |
-| API | FastAPI 0.165.0 | **Validé sous réserve** (installation M1) |
-| Validation | Pydantic 2.14.4 | **Validé sous réserve** (installation M1) |
-| Configuration | pydantic-settings 2.16.3 | **Validé sous réserve** (installation M1) |
+| API | FastAPI 0.165.0 | **Validé** (installé et testé M1) |
+| Validation | Pydantic 2.14.4 | **Validé** (installé et testé M1) |
+| Configuration | pydantic-settings 2.16.3 | **Validé** (installé et testé M1) |
 | IA | SDK Anthropic 2.14.0, modèle configurable | **À vérifier** (M4) ; modèle et effort choisis au M4 |
 | MCP | SDK `mcp` 2.3.0, `MCPServer` | **À vérifier** (API v2, tests M5) |
 | Architecture as Code | Structurizr 2026.09.19 (`validate`, `export -format json`) | **Orientation validée ; compatibilité d'exécution à vérifier** (M2) |
 | Runtime Structurizr | Java 21+ ; Java 27 local à tester | **À vérifier** (M2) |
-| Tests | pytest 9.2.0, pytest-asyncio 1.5.0 | **Validé sous réserve** (installation M1) |
-| Qualité | Ruff 0.17.6, MyPy 2.4.1 | **Validé sous réserve** (installation M1) |
-| Conteneurisation | Docker | **À vérifier** (daemon à démarrer) |
+| Tests | pytest 9.2.0, pytest-asyncio 1.5.0 | **Validé** (installé et testé M1) |
+| Client de test | httpx2 2.16.2 | **Validé** (remplace httpx, déprécié par Starlette 1.10) |
+| Qualité | Ruff 0.17.6, MyPy 2.4.1 | **Validé** (installé et testé M1) |
+| Conteneurisation | Docker | **Reporté au M2** (hors critères M1 ; image Python + JRE + war) |
 | CI/CD | GitLab CI | **En attente** (runner/registry ; ne bloque pas M1-M6) |
 | Comparaison | Diff déterministe + `/compare` REST/MCP/CLI | **Validé** |
 
@@ -138,33 +155,75 @@ Versions vérifiées sur PyPI et la documentation officielle le **29/11/2026**. 
 
 ## 7. Démarrage
 
-### Prérequis cibles
+### Prérequis
 
-- Python 3.13
-- `uv`
-- Java 21+ pour Structurizr
-- Docker (optionnel pour le développement local, requis pour l'image et la CI)
-- Une clé `ANTHROPIC_API_KEY` uniquement pour l'analyse IA réelle
-- Un runner GitLab uniquement à partir du M7 ; il n'est pas requis pour M1-M6
+- Python 3.13 — `uv` peut l'installer.
+- `uv` 0.13.10 ou supérieur.
+- Java 21+ uniquement à partir du M2 (Structurizr).
+- Docker non requis pour le M1 ; requis au M2 pour l'image applicative.
+- Aucune clé API requise pour le M1.
 
-Aucun appel IA réel n'est nécessaire pour développer ou tester les milestones M1 à M3. Le mode mock est la référence jusqu'au M4.
+### Installation
 
-### Commandes
+```powershell
+# Windows — testé
+winget install --id astral-sh.uv -e --accept-package-agreements --accept-source-agreements
+```
 
-**Aucune commande applicative n'est encore opérationnelle à l'issue du Milestone 0.**
-Les commandes seront ajoutées et vérifiées au fur et à mesure des milestones :
+Ouvrir un nouveau terminal pour actualiser le `PATH`, puis :
+
+```powershell
+uv python install 3.13
+uv sync --all-groups
+```
+
+`uv.lock` verrouille les dépendances. Copier éventuellement `.env.example` vers `.env` pour ajuster la configuration locale ; ne jamais commiter `.env`.
+
+### Lancement local
+
+```powershell
+uv run uvicorn architecture_guardian.main:app --reload --host 127.0.0.1 --port 8000
+```
+
+### Health check
+
+```powershell
+Invoke-RestMethod http://127.0.0.1:8000/health
+# ou
+curl.exe http://127.0.0.1:8000/health
+```
+
+Réponse réelle :
+
+```json
+{
+  "status": "ok",
+  "application": "architecture-guardian",
+  "version": "0.1.0",
+  "environment": "development"
+}
+```
+
+`GET /api/v1/health` est conservé comme alias du contrat M0 et retourne la même réponse.
+
+### Tests et qualité
+
+```powershell
+uv run pytest
+uv run ruff check .
+uv run ruff format --check .
+uv run mypy src tests
+```
+
+Toutes ces commandes ont été exécutées avec succès pendant le M1.
+
+### Commandes à venir
 
 | Commande | Milestone | Statut |
 |---|---|---|
-| `uv sync` | M1 | À définir |
-| `uv run pytest` | M1 | À définir |
-| `uv run ruff check .` | M1 | À définir |
-| `uv run mypy src` | M1 | À définir |
-| Lancement de l'API | M6 | À définir |
 | Lancement du serveur MCP | M5 | À définir |
 | CLI `guardian` | M6 | À définir |
-
-Aucune commande ne doit être documentée comme opérationnelle avant d'avoir été réellement exécutée.
+| Image Docker | M2 | Reportée du M1 |
 
 ---
 
@@ -173,8 +232,8 @@ Aucune commande ne doit être documentée comme opérationnelle avant d'avoir é
 | Milestone | Objet |
 |---|---|
 | **M0** | Cadrage, architecture, ADR, spécifications, roadmap et `CLAUDE.md` |
-| **M1** | Socle technique Python, configuration, logging, health, Docker |
-| **M2** | Intégration Structurizr, validation DSL, export JSON, modèle C4 interne |
+| **M1** | Socle technique Python, configuration, logging, health — implémenté, en attente de validation |
+| **M2** | Intégration Structurizr, validation DSL, export JSON, modèle C4 interne, image Docker |
 | **M3** | Moteur de règles YAML et catalogue initial |
 | **M4** | Analyse IA optionnelle, modèle configurable, choix du modèle après benchmark |
 | **M5** | Serveur MCP et comparaison déterministe |

@@ -8,10 +8,11 @@ Ce fichier est le référentiel permanent des instructions destinées à Claude 
 
 ## 1. État du projet
 
-- **Milestone 0** : cadrage, architecture, ADR, spécifications, roadmap et documentation.
-- **Milestone 1** : non démarré. Ne pas commencer sans validation explicite.
-- Aucun code applicatif ne doit être créé pendant le Milestone 0.
-- Le dépôt peut être initialisé en Git au Milestone 1.
+- **Milestone 0** : terminé et validé.
+- **Milestone 1** : socle technique implémenté, en attente de validation utilisateur.
+- **Milestone 2** : non démarré. Ne pas commencer sans validation explicite.
+- Le socle M1 expose uniquement la configuration, le logging, la gestion d'erreurs REST, `GET /health` et son alias `GET /api/v1/health`.
+- Aucune fonctionnalité Structurizr, règle métier, IA, MCP ou CLI n'est implémentée.
 
 ---
 
@@ -67,29 +68,23 @@ Architecture Guardian est un assistant de gouvernance architecturale :
 
 ```text
 src/architecture_guardian/
-├── domain/
-│   ├── model/
-│   ├── value_objects/
-│   ├── rules/
-│   ├── analysis/
-│   └── exceptions.py
+├── domain/                    # concepts métier à venir, stdlib uniquement
 ├── application/
-│   ├── ports/
-│   ├── use_cases/
-│   └── services/
+│   └── dto.py                 # DTO applicatifs partagés
 ├── infrastructure/
-│   ├── structurizr/
-│   ├── rules/
-│   ├── ai/
-│   ├── reporting/
-│   ├── config/
-│   └── logging/
+│   ├── config/settings.py     # configuration centralisée
+│   ├── logging/               # logging stdlib + redaction
+│   ├── structurizr/           # adaptateur prévu au M2
+│   ├── rules/                 # adaptateur prévu au M3
+│   ├── ai/                    # adaptateur prévu au M4
+│   └── reporting/             # adaptateur prévu au M6
 ├── interfaces/
-│   ├── api/
-│   ├── mcp/
-│   └── cli/
-├── bootstrap.py
-└── main.py
+│   ├── rest/                  # FastAPI : routes, schémas, erreurs
+│   ├── mcp/                   # serveur prévu au M5
+│   └── cli/                   # commandes prévues au M6
+├── bootstrap/
+│   └── app.py                 # composition root
+└── main.py                    # point d'entrée ASGI
 ```
 
 Cette organisation peut être ajustée si une meilleure séparation est démontrée, mais les règles de dépendance ne changent pas.
@@ -223,7 +218,8 @@ Le moteur ne doit jamais être influencé par l'IA. Les résultats IA restent da
 - `POST /api/v1/architectures/analyze`
 - `POST /api/v1/architectures/compare`
 - `GET /api/v1/architectures/rules`
-- `GET /api/v1/health`
+- `GET /health` (canonique M1)
+- `GET /api/v1/health` (alias du contrat M0, même handler)
 
 ### Comparaison d'architectures
 
@@ -275,6 +271,7 @@ Règles minimales, applicables à tout code futur :
 - Tests MCP via client ou appel direct des handlers.
 - Tests end-to-end sur les scénarios principaux.
 - Tests de contrat Structurizr marqués `integration` et ignorés si l'outil est absent.
+- Test statique des règles d'import entre couches (`tests/unit/test_architecture_imports.py`).
 
 ### Règles
 
@@ -301,18 +298,19 @@ Une tâche est terminée lorsque :
 
 ## 10. Commandes du projet
 
-**Aucune commande applicative n'est opérationnelle à la fin du Milestone 0.**
+Les commandes M1 sont opérationnelles et ont été exécutées avec succès. Les commandes M5/M6 restent à définir.
 
-| Commande prévue | Milestone | Statut |
+| Commande | Milestone | Statut |
 |---|---|---|
-| `uv sync` | M1 | À définir |
-| `uv run pytest` | M1 | À définir |
-| `uv run ruff check .` | M1 | À définir |
-| `uv run ruff format --check .` | M1 | À définir |
-| `uv run mypy src` | M1 | À définir |
-| Lancement API | M6 | À définir |
+| `uv sync --all-groups` | M1 | Testé |
+| `uv run pytest` | M1 | Testé |
+| `uv run ruff check .` | M1 | Testé |
+| `uv run ruff format --check .` | M1 | Testé |
+| `uv run mypy src tests` | M1 | Testé |
+| `uv run uvicorn architecture_guardian.main:app --reload` | M1 | Testé |
 | Lancement serveur MCP | M5 | À définir |
 | CLI `guardian` | M6 | À définir |
+| Image Docker | M2 | Reportée du M1 |
 
 Ne jamais inventer une commande ou la présenter comme opérationnelle avant de l'avoir exécutée. Mettre ce tableau à jour à chaque milestone.
 
@@ -325,8 +323,8 @@ Ne jamais inventer une commande ou la présenter comme opérationnelle avant de 
 | Milestone | Objet |
 |---|---|
 | **M0** | Cadrage, architecture, ADR, spécifications, roadmap, `CLAUDE.md` |
-| **M1** | Socle technique Python, configuration, logging, health, Docker |
-| **M2** | Structurizr, validation DSL, export JSON, modèle C4 interne |
+| **M1** | Socle technique Python, configuration, logging, health — implémenté, en attente de validation |
+| **M2** | Structurizr, validation DSL, export JSON, modèle C4 interne, image Docker |
 | **M3** | Moteur de règles YAML et catalogue initial |
 | **M4** | Analyse IA optionnelle, modèle configurable, choix du modèle après benchmark |
 | **M5** | Serveur MCP et comparaison déterministe |
@@ -389,7 +387,8 @@ Pendant l'implémentation :
 |---|---|---|
 | Compatibilité réelle Structurizr / Java | À vérifier | Test d'exécution M2 ; repli Temurin 21 ; ne pas considérer comme validée avant |
 | Compatibilité réelle de l'API MCP v2 | À vérifier | Tests M5 ; ne pas considérer comme validée avant |
-| Empreinte SHA-256 du war Structurizr | À vérifier | Calculer et épingler au M1/M2 |
+| Empreinte SHA-256 du war Structurizr | À vérifier | Calculer et épingler au M2 |
+| Image Docker applicative | Reportée au M2 | Daemon arrêté ; non requise par les critères M1 ; réalisée avec le runtime Structurizr |
 | Modèle IA, effort et budget | Reporté au M4 | Benchmark qualité/latence/coût ; aucun appel réel avant M4 |
 | Disponibilité d'un runner/registry GitLab | En attente | Confirmer avant M7 ; ne bloque pas M1-M6 |
 | Politique de licence | En attente | Décider avant publication |

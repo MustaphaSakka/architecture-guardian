@@ -1,6 +1,6 @@
 # ADR-007 — Python 3.13, uv et image Docker reproductible
 
-- **Statut :** Accepté — installation et compatibilité à vérifier au Milestone 1
+- **Statut :** Accepté — installation Python/uv validée au M1 ; image Docker prévue au M2
 - **Date :** 2026-11-29
 - **Portée :** outillage, dépendances, conteneurisation
 - **Décideurs :** équipe Architecture Guardian
@@ -27,7 +27,7 @@ Le poste local ne dispose que de Python 3.10.1, insuffisant pour FastAPI 0.165 (
 - Ruff pour le lint et le format.
 - MyPy en mode strict pour le typage.
 - pytest pour les tests.
-- Image Docker basée sur `python:3.13-slim`, avec JRE Temurin 21 et war Structurizr épinglé.
+- Image Docker basée sur `python:3.13-slim`, avec JRE Temurin 21 et war Structurizr épinglé — prévue au M2, non construite au M1.
 - Utilisateur non-root dans l'image.
 - `.env.example` sans secret.
 
@@ -47,9 +47,9 @@ Le poste local ne dispose que de Python 3.10.1, insuffisant pour FastAPI 0.165 (
 | MyPy | 2.4.1 | ≥ 3.10 |
 | Jinja2 | 3.1.6 | ≥ 3.7 |
 | PyYAML | 6.0.4 | ≥ 3.10 |
-| httpx | 0.29.0 | ≥ 3.10 |
+| httpx2 | 2.16.2 | ≥ 3.11 |
 
-Les métadonnées PyPI de ces versions sont vérifiées. Leur installation réelle et leur compatibilité effective ne sont pas encore validées ; elles seront confirmées au M1.
+Les métadonnées PyPI de ces versions ont été vérifiées au M0. Les dépendances du socle M1 (FastAPI, Pydantic, pydantic-settings, Uvicorn, pytest, Ruff, MyPy, httpx2) ont été installées et testées au M1. Anthropic, MCP, Jinja2 et PyYAML restent à installer aux milestones concernés. `httpx2` remplace `httpx` pour le `TestClient` de Starlette 1.10, qui déprécie l'ancien client HTTP.
 
 ## Alternatives étudiées
 
@@ -84,6 +84,7 @@ Les métadonnées PyPI de ces versions sont vérifiées. Leur installation réel
 - Ne pas committer `.venv/`, `.env` ou des secrets.
 - Épingler la version du war et vérifier son empreinte.
 - Mettre à jour ce document si une version majeure change.
+- Construire et tester l'image au M2 ; Docker Desktop doit être démarré.
 - Vérifier que l'image démarre sans privilèges.
 
 ## Références

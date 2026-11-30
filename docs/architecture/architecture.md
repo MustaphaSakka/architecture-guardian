@@ -1,6 +1,6 @@
 # Architecture cible — Architecture Guardian
 
-> **Statut :** document de cadrage du Milestone 0. Aucune implémentation n'est encore réalisée.
+> **Statut :** architecture cible validée au Milestone 0. Le Milestone 1 implémente le socle technique (configuration, logging, erreurs REST, health) ; le Milestone 2 n'est pas démarré.
 > Les choix marqués « à vérifier » ou « sous réserve » doivent être confirmés aux milestones concernés.
 
 ---
@@ -305,11 +305,14 @@ Le JSON est canonique. Le HTML est dérivé et auto-échappé.
 ### Local
 
 - Python 3.13 + `uv`.
-- Java 21+ et war Structurizr 2026.09.19.
-- API, MCP et CLI lancés depuis le même environnement virtuel.
+- M1 : API FastAPI avec `GET /health` et alias `GET /api/v1/health`.
+- Java 21+ et war Structurizr 2026.09.19 à partir du M2.
+- API, MCP et CLI lancés depuis le même environnement virtuel aux milestones concernés.
 - Aucune base de données.
 
 ### Docker
+
+Prévu au M2, après l'intégration Structurizr. Réutilisé par la CI au M7.
 
 - Image applicative basée sur `python:3.13-slim`.
 - JRE Temurin 21 ajouté à l'image.
@@ -363,6 +366,7 @@ Une nouvelle interface (par exemple un client web) doit appeler les cas d'utilis
 
 ## 11. Limites et hypothèses
 
+- Le socle M1 ne couvre que la configuration, le logging, la gestion d'erreurs REST et le health check. Aucune fonctionnalité C4, règle, IA, MCP ou CLI n'est encore implémentée.
 - Le MVP consomme le JSON officiel exporté par Structurizr. Les constructions C4 non mappées sont conservées en métadonnées brutes ou signalées, jamais inventées.
 - Les règles s'appuient sur des conventions de tags et de propriétés documentées dans la spécification MVP.
 - La comparaison est structurelle et déterministe ; elle ne détecte pas de changement sémantique.

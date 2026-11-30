@@ -1,6 +1,6 @@
 # Roadmap — Architecture Guardian
 
-> **Statut :** Milestone 0 en cours de validation. Le Milestone 1 n'est pas démarré.
+> **Statut :** Milestone 0 validé. Milestone 1 implémenté, en attente de validation. Le Milestone 2 n'est pas démarré.
 > Chaque milestone doit être validé avant de passer au suivant. Claude Code ne doit pas anticiper un milestone ultérieur sans demande explicite.
 
 ---
@@ -38,35 +38,41 @@
 
 ### M1 — Socle technique Python
 
-**Objectif :** disposer d'un socle exécutable, testé, typé et conteneurisé.
+**Objectif :** disposer d'un socle exécutable, testé, typé et maintenable.
 
 **Livrables :**
 
 - Initialisation Git.
 - Python 3.13, `uv`, `pyproject.toml`, `uv.lock`.
-- Structure hexagonale vide ou minimale.
-- Configuration `pydantic-settings`.
-- Logging structuré avec redaction.
-- Endpoint `GET /api/v1/health`.
-- Premier test unitaire et premier test API.
-- `Dockerfile` et `docker-compose.yml`.
+- Structure hexagonale minimale : domain, application, infrastructure, interfaces, bootstrap.
+- Configuration centralisée avec `pydantic-settings`.
+- Logging stdlib avec redaction.
+- Gestion d'erreurs REST `application/problem+json`.
+- Endpoint `GET /health` et alias `GET /api/v1/health`.
+- Tests unitaires et d'intégration.
 - `.env.example` sans secret.
+- Vérification statique des imports entre couches.
 
 **Tests :**
 
-- Test de configuration.
+- Test de configuration et de validation.
+- Test du logging et de la redaction.
 - Test du health endpoint.
+- Test des erreurs REST.
+- Test statique des règles d'import hexagonal.
 - Vérification Ruff, MyPy, pytest.
 
 **Critère de sortie :**
 
-- `uv sync` fonctionne.
+- `uv sync --all-groups` fonctionne.
 - Les tests passent sans service externe.
 - L'API démarre localement.
-- L'image Docker démarre et répond au health check.
-- Aucun secret dans l'image ou les logs.
+- `GET /health` répond avec les informations de configuration.
+- Ruff et MyPy passent.
+- Aucun secret dans les logs.
+- Aucun développement hors périmètre M1.
 
-**Dépendances :** Docker Desktop démarré ; installation de Python 3.13 et `uv`. Aucun runner GitLab n'est requis pour M1.
+**Dépendances :** installation de Python 3.13 et `uv`. Aucun runner GitLab n'est requis pour M1. Docker n'est pas requis par les critères M1 ; l'image applicative est reportée au M2 (daemon arrêté).
 
 ---
 
@@ -87,6 +93,8 @@
 - Conservation des identifiants Structurizr et de la propriété `architecture.id` pour la comparaison.
 - Gestion des timeouts, erreurs, taille et fichiers temporaires.
 - Export éventuel des vues en Mermaid/PlantUML pour la documentation.
+- `Dockerfile` et `docker-compose.yml` : image Python 3.13 + JRE 21 + war Structurizr épinglé.
+- Test de démarrage de l'image et du health check.
 
 **Tests :**
 
@@ -101,8 +109,9 @@
 - Aucun parser DSL maison.
 - Le domaine ne dépend pas de Structurizr.
 - Les deux workspaces de démonstration se chargent.
+- L'image Docker démarre et répond au health check.
 
-**Dépendances :** Java compatible ; war téléchargé et vérifié.
+**Dépendances :** Java compatible ; war téléchargé et vérifié ; Docker Desktop démarré pour l'image applicative.
 
 ---
 
@@ -228,7 +237,8 @@
   - `POST /api/v1/architectures/analyze`
   - `POST /api/v1/architectures/compare`
   - `GET /api/v1/architectures/rules`
-  - `GET /api/v1/health`
+  - `GET /health` (canonique, déjà M1)
+  - `GET /api/v1/health` (alias)
 - Schémas Pydantic, OpenAPI, gestion centralisée des erreurs.
 - CLI :
   - `validate`
@@ -318,7 +328,7 @@ Ces évolutions ne doivent pas être anticipées par du code ou des dépendances
 | Prompt injection | Comportement inattendu | Données non fiables, délimiteurs, aucun outil, sortie structurée |
 | Coût IA | Budget | IA opt-in, mock en test, un smoke test contrôlé |
 | Runner GitLab indisponible | M7 non exécutable | Validation locale, pipeline prête à brancher |
-| Docker daemon arrêté | M1/M7 bloqués | Démarrer Docker Desktop |
+| Docker daemon arrêté | M2 (image) et M7 (CI) bloqués | Démarrer Docker Desktop ; non requis pour M1 |
 
 ---
 

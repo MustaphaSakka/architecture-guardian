@@ -1,0 +1,1 @@
+"""Architecture Guardian application package."""
