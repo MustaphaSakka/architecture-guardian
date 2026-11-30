@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from enum import StrEnum
 
+from architecture_guardian.domain.analysis import AnalysisErrorCode
+
 
 class LoadErrorCode(StrEnum):
     """Stable error codes exposed by the loading use case."""
@@ -80,6 +82,19 @@ class RuleCatalogError(Exception):
     """The YAML rule catalog cannot be loaded or validated."""
 
     def __init__(self, code: RuleCatalogErrorCode, message: str) -> None:
+        super().__init__(message)
+        self.code = code
+        self.message = message
+
+
+class ArchitectureAnalysisError(Exception):
+    """A controlled failure of the optional qualitative analysis.
+
+    Messages are safe to display: they never contain API keys, request headers,
+    raw prompts or raw provider responses.
+    """
+
+    def __init__(self, code: AnalysisErrorCode, message: str) -> None:
         super().__init__(message)
         self.code = code
         self.message = message

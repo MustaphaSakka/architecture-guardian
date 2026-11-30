@@ -5,8 +5,9 @@ from __future__ import annotations
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 from typing import Any, ClassVar, Literal
+from urllib.parse import urlparse
 
-from pydantic import Field, field_validator
+from pydantic import AliasChoices, Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from architecture_guardian.infrastructure.structurizr.version import (
@@ -16,6 +17,8 @@ from architecture_guardian.infrastructure.structurizr.version import (
 
 Environment = Literal["development", "test", "production"]
 LogLevel = Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"]
+AiProvider = Literal["opencode_go", "mock", "disabled"]
+AiResponseFormat = Literal["none", "json_object"]
 
 
 def _package_version() -> str:
@@ -61,6 +64,25 @@ class Settings(BaseSettings):
     max_dsl_bytes: int = Field(default=1_000_000, gt=0)
     max_export_json_bytes: int = Field(default=10_000_000, gt=0)
 
+    ai_enabled: bool = False
+    ai_provider: AiProvider = "opencode_go"
+    ai_model: str = Field(default="deepseek-v4.1-flash", min_length=1)
+    ai_base_url: str = Field(default="https://opencode.ai/zen/go/v1", min_length=1)
+    ai_timeout_seconds: float = Field(default=120.0, gt=0)
+    ai_max_output_tokens: int = Field(default=8_000, gt=0)
+    ai_max_input_chars: int = Field(default=60_000, gt=0)
+    ai_include_descriptions: bool = True
+    ai_include_properties: bool = True
+    ai_max_description_chars: int = Field(default=2_000, gt=0)
+    ai_max_property_value_chars: int = Field(default=500, gt=0)
+    ai_max_properties_per_element: int = Field(default=50, gt=0)
+    ai_response_format: AiResponseFormat = "none"
+    ai_prompt_version: str = Field(default="m4-v1", min_length=1)
+    opencode_api_key: SecretStr | None = Field(
+        default=None,
+        validation_alias=AliasChoices("OPENCODE_API_KEY", "GUARDIAN_OPENCODE_API_KEY"),
+    )
+
     @field_validator("app_name", "host", mode="before")
     @classmethod
     def _strip_required_text(cls, value: Any) -> Any:
@@ -81,3 +103,26 @@ class Settings(BaseSettings):
         if isinstance(value, str):
             return value.strip().upper()
         return value
+
+    @field_validator("ai_provider", "ai_response_format", mode="before")
+    @classmethod
+    def _normalize_ai_choice(cls, value: Any) -> Any:
+        if isinstance(value, str):
+            return value.strip().lower()
+        return value
+
+    @field_validator("ai_model", "ai_base_url", "ai_prompt_version", mode="before")
+    @classmethod
+    def _strip_ai_text(cls, value: Any) -> Any:
+        if isinstance(value, str):
+            return value.strip()
+        return value
+
+    @field_validator("ai_base_url")
+    @classmethod
+    def _validate_ai_base_url(cls, value: str) -> str:
+        normalized = value.rstrip("/")
+        parsed = urlparse(normalized)
+        if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+            raise ValueError("ai_base_url must be an absolute HTTP(S) URL")
+        return normalized

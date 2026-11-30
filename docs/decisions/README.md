@@ -7,7 +7,7 @@ Les ADR documentent les décisions structurantes d'Architecture Guardian. Une d�
 | [ADR-001](ADR-001-architecture-hexagonale.md) | Architecture hexagonale et DDD pragmatique | Accepté |
 | [ADR-002](ADR-002-structurizr-validation-json.md) | Structurizr officiel, validation DSL et export JSON | Accepté — validé au M2 |
 | [ADR-003](ADR-003-regles-deterministes-ia-consultative.md) | Règles déterministes et IA consultative | Accepté |
-| [ADR-004](ADR-004-integration-ia-anthropic.md) | Intégration IA directe avec le SDK Anthropic | Accepté — modèle/effort au M4 |
+| [ADR-004](ADR-004-integration-ia-anthropic.md) | Intégration IA via OpenCode Go et DeepSeek V4.1 Flash | Accepté — implémenté au M4 ; live non exécuté |
 | [ADR-005](ADR-005-serveur-mcp.md) | Serveur MCP avec le SDK officiel Python | Accepté — API v2 à vérifier (M5) |
 | [ADR-006](ADR-006-pas-de-persistance-mvp.md) | Aucune persistance en base dans le MVP | Accepté |
 | [ADR-007](ADR-007-python-uv-docker.md) | Python 3.13, uv et image Docker reproductible | Accepté — Python/uv et Docker validés |

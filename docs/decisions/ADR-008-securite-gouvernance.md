@@ -13,7 +13,7 @@ Architecture Guardian traite :
 
 - des fichiers fournis ou référencés par l'utilisateur ;
 - des contenus d'architecture non fiables ;
-- des appels à un service externe (Anthropic) ;
+- des appels à un service externe (OpenCode Go) ;
 - des rapports destinés à la CI et à des architectes ;
 - des secrets d'API.
 

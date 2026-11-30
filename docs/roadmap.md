@@ -1,6 +1,6 @@
 # Roadmap — Architecture Guardian
 
-> **Statut :** Milestones 0, 1 et 2 validés. Milestone 3 implémenté, en attente de validation. Le Milestone 4 n'est pas démarré.
+> **Statut :** Milestones 0, 1, 2 et 3 validés. Milestone 4 implémenté, en attente de validation. Le test live OpenCode Go n'a pas été exécuté faute de clé. Le Milestone 5 n'est pas démarré.
 > Chaque milestone doit être validé avant de passer au suivant. Claude Code ne doit pas anticiper un milestone ultérieur sans demande explicite.
 
 ---
@@ -123,7 +123,7 @@
 
 ### M3 — Moteur de règles
 
-**Statut :** implémenté, en attente de validation.
+**Statut :** terminé et validé.
 
 **Objectif :** exécuter des règles déterministes configurables.
 
@@ -163,38 +163,46 @@
 
 ### M4 — Analyse IA optionnelle
 
+**Statut :** implémenté, en attente de validation. Test live non exécuté faute de `OPENCODE_API_KEY`.
+
 **Objectif :** produire une analyse qualitative structurée et traçable, sans dépendance aux tests.
 
 **Livrables :**
 
-- Port `AIAnalyzer`.
-- Adaptateur Anthropic (`AsyncAnthropic`, `messages.parse`, Pydantic).
-- Modèle et effort **configurables** ; aucun choix définitif au M0.
-- Benchmark qualité / latence / coût et choix du modèle au M4.
-- Prompt système et format de données non fiables.
-- Mode mock déterministe.
-- Grounding des références au modèle.
-- Gestion des erreurs, timeouts, rate limits, refus et tokens.
-- Expurgation des propriétés sensibles.
-- Tests sans réseau.
+- Port `ArchitectureAnalysisProvider`.
+- Adaptateur OpenCode Go Chat Completions, modèle `deepseek-v4.1-flash`, URL de base configurable, `httpx2`, sans SDK Anthropic ni API officielle DeepSeek.
+- Modèle, URL, timeout, tokens et format de réponse configurables.
+- Contexte sûr : expurgation, troncature, omissions signalées, relations implicites étiquetées.
+- Prompt système résistant au prompt injection et contexte délimité par un nonce.
+- Validation Pydantic stricte du JSON ; `response_format` optionnel.
+- Grounding des références contre le modèle C4 et le rapport M3.
+- Modes mock déterministe et désactivé.
+- Gestion des erreurs, timeouts, rate limits, refus et tokens, sans retry.
+- Tests hors réseau et test live `live_ai` opt-in.
+- Script `scripts/analyze_architecture.py` et documentation `docs/ai-analysis.md`.
 
 **Tests :**
 
+- Contexte valide, expurgé, tronqué et borné.
 - Réponse valide → analyse structurée.
-- Réponse invalide → erreur contrôlée.
+- Réponse invalide ou champ inconnu → erreur contrôlée.
 - Composant inventé → `grounding_warnings`, finding non ancré.
-- Mode mock utilisé par défaut dans les tests.
-- Aucun appel IA réel nécessaire avant M4.
+- Erreurs HTTP, timeout, rate limit et refus.
+- Modes mock et désactivé.
+- Isolation M3/M4 : rapport M3 et quality gate inchangés.
 - Aucun secret dans les logs.
+- Test live explicitement activé, jamais automatique.
 
 **Critère de sortie :**
 
 - L'IA est désactivée par défaut.
 - Les contrôles déterministes fonctionnent sans clé API.
+- Le mode mock est reproductible sans réseau.
 - Une analyse live peut être exécutée manuellement avec accord.
 - Les résultats IA restent séparés des résultats déterministes.
+- Le test live reste à exécuter avant de valider la compatibilité réelle du fournisseur.
 
-**Dépendances :** clé API pour le smoke test live uniquement.
+**Dépendances :** clé OpenCode Go pour le test live uniquement.
 
 ---
 
@@ -323,7 +331,7 @@
 | Évolution | Description | Prérequis de conception |
 |---|---|---|
 | **Architecture Drift** | Comparer l'architecture déclarée avec le code, la configuration et l'infrastructure | Modèle interne indépendant, provenance, port de comparaison extensible |
-| **Agent IA avec outils MCP** | Agent capable d'appeler les outils MCP pour enrichir son analyse | Port `AIAnalyzer` stable, outils MCP read-only, validation humaine des écritures |
+| **Agent IA avec outils MCP** | Agent capable d'appeler les outils MCP pour enrichir son analyse | Port `ArchitectureAnalysisProvider` stable, outils MCP read-only, validation humaine des écritures |
 | **Intégrations externes** | CMDB, référentiels de standards, outils de CI supplémentaires | Ports dédiés, aucun couplage au domaine |
 | **Historique des analyses** | Persistance et tendances | Base de données ou stockage objet, décision explicite |
 
@@ -339,8 +347,9 @@ Ces évolutions ne doivent pas être anticipées par du code ou des dépendances
 | Téléchargement du war volumineux | Build/CI plus lent | Cache, image Docker, épinglage et checksum |
 | API MCP v2 récente | Instabilité M5 | Pin `mcp<3`, tests dédiés, documentation officielle |
 | Hallucinations IA | Rapport trompeur | Schéma Pydantic, grounding, séparation des sources |
-| Prompt injection | Comportement inattendu | Données non fiables, délimiteurs, aucun outil, sortie structurée |
+| Prompt injection | Comportement inattendu | Données non fiables, nonce, aucun outil, sortie structurée |
 | Coût IA | Budget | IA opt-in, mock en test, un smoke test contrôlé |
+| Endpoint OpenCode Go / `response_format` non vérifiés | Intégration live incertaine | Test `live_ai` explicite ; URL configurable ; JSON + Pydantic strict par défaut |
 | Runner GitLab indisponible | M7 non exécutable | Validation locale, pipeline prête à brancher |
 | Docker daemon arrêté | M7 (CI) bloqué | Démarrer Docker Desktop ; image M2 déjà construite et testée |
 

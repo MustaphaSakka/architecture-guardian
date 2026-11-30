@@ -1,6 +1,6 @@
 # Spécification du MVP — Architecture Guardian
 
-> **Statut :** spécification de cadrage du Milestone 0. Les Milestones 1 et 2 sont validés. Le Milestone 3 implémente le moteur de règles déterministe ; il est en attente de validation. Le Milestone 4 n'est pas démarré.
+> **Statut :** spécification de cadrage du Milestone 0, mise à jour après le M4. Les Milestones 1, 2 et 3 sont validés. Le Milestone 4 implémente l'analyse IA optionnelle OpenCode Go ; il est en attente de validation. Le test live n'a pas été exécuté faute de clé. Le Milestone 5 n'est pas démarré.
 > Les choix techniques sont marqués selon leur statut : **Validé**, **Validé sous réserve**, **À vérifier**, **En attente de décision**.
 
 ---
@@ -14,7 +14,7 @@ Le MVP doit permettre à un architecte de :
 3. convertir le modèle en représentation C4 interne ;
 4. exécuter des règles de conformité déterministes ;
 5. produire un rapport JSON et HTML ;
-6. obtenir une analyse qualitative optionnelle via Claude ;
+6. obtenir une analyse qualitative optionnelle via OpenCode Go et DeepSeek V4.1 Flash ;
 7. comparer deux modèles de manière déterministe ;
 8. utiliser les mêmes fonctionnalités via REST, MCP et CLI ;
 9. exécuter les contrôles dans GitLab CI/CD.
@@ -83,16 +83,19 @@ Le MVP doit permettre à un architecte de :
 ### F4 — Analyse IA optionnelle
 
 - Désactivée par défaut.
-- Activée par configuration explicite et clé API.
-- Appel unique structuré via le SDK Anthropic.
-- Modèle et effort **configurables** ; aucun choix définitif au M0.
-- Choix du modèle au M4 après comparaison qualité / latence / coût.
-- Aucun appel IA réel nécessaire pour développer ou tester les milestones M1 à M3.
-- Réponse validée par Pydantic.
-- Mode mock obligatoire pour les tests.
+- Activée par configuration explicite et, en mode OpenCode Go, par `OPENCODE_API_KEY`.
+- Fournisseur initial : OpenCode Go Chat Completions, modèle `deepseek-v4.1-flash`.
+- URL de base, modèle, timeout, tokens et format de réponse configurables.
+- Un seul appel HTTP sans état par analyse, sans outils, sans historique et sans retry.
+- Aucun SDK Anthropic, aucun SDK OpenAI, aucune API officielle DeepSeek.
+- JSON simple validé par Pydantic strict ; `response_format=json_object` optionnel.
+- Mode mock déterministe et mode désactivé.
+- Aucun appel IA réel nécessaire pour développer ou tester les milestones M1 à M4.
 - Aucun framework d'agents dans le MVP.
-- Résultats séparés des contrôles déterministes.
-- Traçabilité des findings et grounding.
+- Résultats séparés des contrôles déterministes ; M3 reste autoritaire.
+- Traçabilité des risques, preuves et grounding.
+
+**Statut :** implémenté au M4. Test live non exécuté faute de clé. Voir [docs/ai-analysis.md](../ai-analysis.md).
 
 ### F5 — Serveur MCP
 
@@ -236,73 +239,114 @@ rules:
 
 ### 7.1 Entrée
 
-L'analyse reçoit :
+L'analyse reçoit un `ArchitectureAnalysisRequest` construit par l'application :
 
-- le modèle C4 interne ;
-- les résultats déterministes ;
-- les métadonnées des règles et standards ;
-- le contexte applicatif fourni par l'utilisateur, si présent.
+- l'identité du workspace ;
+- les éléments C4 réduits à un contexte sûr ;
+- les relations C4 avec leur origine (`EXPLICIT`, `IMPLIED`, `DEPLOYMENT`, `UNKNOWN`) et l'indicateur `evaluated_by_default_rules` ;
+- les résultats M3 réduits (règle, statut, sévérité, message, recommandation, références, findings) ;
+- les statistiques de contexte, avertissements, troncatures et omissions.
 
-Les descriptions et propriétés sont traitées comme des **données non fiables**. Les propriétés sensibles sont expurgées.
+Les descriptions, noms, tags et propriétés sont des **données non fiables**. Les propriétés et textes sensibles sont expurgés. Le contexte est borné et délimité par un nonce aléatoire.
 
 ### 7.2 Sortie structurée
 
 ```json
 {
-  "summary": "Résumé de l'analyse",
-  "overall_assessment": "HEALTHY | NEEDS_ATTENTION | CRITICAL",
-  "findings": [
+  "summary": "Synthèse qualitative",
+  "overall_assessment": "SOUND | CONCERNS | SIGNIFICANT_RISKS | CRITICAL_RISKS | INSUFFICIENT_EVIDENCE",
+  "risks": [
     {
+      "id": "RISK-001",
       "title": "Couplage direct entre le frontend et la base",
-      "severity": "MEDIUM",
-      "description": "Description du constat ou de l'inférence",
-      "source": "MODEL_OBSERVATION | AI_INFERENCE",
-      "affected_components": [
-        {"id": "container:frontend", "name": "Frontend Web"}
-      ],
-      "affected_relationships": [
-        {
-          "source": "Frontend Web",
-          "destination": "Base de données",
-          "description": "Lecture directe"
-        }
-      ],
+      "description": "Description du risque",
+      "severity": "LOW | MEDIUM | HIGH | CRITICAL",
+      "confidence": 0.85,
+      "recommendation": "Recommandation justifiée",
+      "affected_element_ids": ["container:frontend"],
+      "affected_relationship_ids": ["rel-001"],
       "related_rule_ids": ["ARCH-002"],
       "evidence": [
         {
-          "kind": "element | relationship | rule_result | view",
-          "ref": "container:frontend",
-          "field": "technology",
-          "value": "Vue.js"
+          "source": "MODEL_OBSERVATION | M3_RULE_RESULT | AI_INFERENCE",
+          "description": "Preuve",
+          "element_id": null,
+          "relationship_id": null,
+          "rule_id": "ARCH-002"
         }
-      ],
-      "recommendation": "Recommandation justifiée",
-      "confidence": 0.85
+      ]
     }
   ],
-  "recommendations": ["Recommandation générale"],
-  "missing_information": ["Information absente du modèle"]
+  "recommendations": [
+    {
+      "id": "REC-001",
+      "title": "Titre",
+      "description": "Description",
+      "priority": "LOW | MEDIUM | HIGH | CRITICAL",
+      "related_risk_ids": ["RISK-001"],
+      "related_rule_ids": ["ARCH-002"],
+      "affected_element_ids": ["container:frontend"],
+      "affected_relationship_ids": [],
+      "evidence": []
+    }
+  ],
+  "observations": [
+    {
+      "id": "OBS-001",
+      "text": "Constat",
+      "source": "MODEL_OBSERVATION | M3_RULE_RESULT | AI_INFERENCE",
+      "element_ids": ["container:frontend"],
+      "relationship_ids": [],
+      "rule_ids": []
+    }
+  ],
+  "hypotheses": [
+    {
+      "id": "HYP-001",
+      "text": "Hypothèse",
+      "rationale": "Justification",
+      "element_ids": [],
+      "relationship_ids": [],
+      "rule_ids": []
+    }
+  ],
+  "missing_information": [
+    {
+      "id": "MISS-001",
+      "description": "Information absente",
+      "impact": "Impact",
+      "element_ids": [],
+      "relationship_ids": [],
+      "rule_ids": []
+    }
+  ]
 }
 ```
 
+Le champ `grounded` n'est jamais produit par le modèle. `status`, `metadata`, `grounding_warnings` et `context_warnings` sont également ajoutés par l'application.
+
 ### 7.3 Validation et grounding
 
-- La réponse est validée par un modèle Pydantic strict.
+- La réponse est validée par un modèle Pydantic strict, `extra="forbid"`.
 - `confidence` est borné à `[0, 1]`.
-- `severity` et `overall_assessment` utilisent des énumérations.
-- Toute référence à un composant, une relation, une règle ou une vue est vérifiée contre le modèle et les résultats déterministes.
-- Une référence inconnue est retirée des champs `affected_*` et `evidence`, consignée dans `grounding_warnings`, et le finding est marqué `grounded=false`.
-- Un finding non ancré reste consultatif et ne doit jamais être présenté comme un fait.
-- Les findings IA ne sont jamais fusionnés avec les résultats déterministes.
-- L'IA ne peut pas modifier un statut de règle.
+- `severity`, `priority`, `overall_assessment` et `source` utilisent des énumérations.
+- Toute référence à un élément, une relation ou une règle est vérifiée contre le modèle et le rapport M3.
+- Une référence inconnue est retirée des champs concernés, consignée dans `grounding_warnings`, et l'élément est marqué `grounded=false` si aucune référence valide ne subsiste.
+- Un risque non ancré reste consultatif et ne doit jamais être présenté comme un fait.
+- Les risques et recommandations IA ne sont jamais fusionnés avec les résultats déterministes.
+- L'IA ne peut pas modifier un statut de règle, le statut global ou le quality gate.
+- Un avertissement est ajouté si l'évaluation globale de l'IA est plus favorable que le gate M3.
 
 ### 7.4 Gestion des erreurs
 
-- Clé absente ou IA désactivée → analyse `SKIPPED` avec raison explicite.
-- Erreur d'authentification, rate limit, timeout, erreur serveur → analyse `FAILED`, rapport déterministe conservé.
-- Refus du modèle → analyse `REFUSED`.
-- `max_tokens` atteint → analyse `FAILED` avec message explicite.
-- Aucune clé, aucun prompt complet, aucune réponse complète dans les logs par défaut.
+- IA désactivée → `SKIPPED` avec `AI_DISABLED`.
+- Clé absente → `FAILED` avec `AI_NOT_CONFIGURED`.
+- Workspace sans élément analysable → `SKIPPED` avec `AI_INSUFFICIENT_CONTEXT`.
+- Contexte minimal trop grand → `FAILED` avec `AI_CONTEXT_TOO_LARGE`.
+- Erreur d'authentification, rate limit, timeout, erreur serveur → `FAILED`, rapport déterministe conservé.
+- Refus du modèle → `REFUSED` avec `AI_REFUSED`.
+- `max_tokens` atteint ou JSON/schéma invalide → `FAILED` avec `AI_INVALID_RESPONSE`.
+- Aucun retry automatique. Aucune clé, aucun en-tête, aucun prompt complet, aucune réponse complète dans les logs par défaut.
 
 ---
 
@@ -539,8 +583,10 @@ Sections obligatoires :
 | Pydantic | 2.14.4 | **Validé** | Installé et testé au M1 |
 | pydantic-settings | 2.16.3 | **Validé** | Installé et testé au M1 |
 | Uvicorn | 0.55.0 | **Validé** | Installé et testé au M1 |
-| Anthropic SDK | 2.14.0 | **À vérifier** | Clé présente, non testée ; smoke test M4 |
-| Modèle Anthropic | Configurable ; candidat `claude-opus-5-5` | **Reporté au M4** | Benchmark qualité / latence / coût ; effort également configurable |
+| Fournisseur IA | OpenCode Go Chat Completions | **Implémenté** | Adaptateur M4 ; test live non exécuté faute de clé |
+| Modèle IA | `deepseek-v4.1-flash`, configurable | **Implémenté** | Métadonnées vérifiées le 30/11/2026 ; benchmark live à faire |
+| Client HTTP IA | `httpx2` 2.16.2 | **Implémenté** | Transport async, timeout, sans retry |
+| Sortie structurée | JSON + Pydantic strict ; `response_format` optionnel | **Implémenté** | JSON Schema non supposé ; test live `response_format` à faire |
 | MCP SDK | `mcp` 2.3.0, `MCPServer` | **À vérifier** | API v2 réelle à valider au M5 ; ne pas considérer comme validée avant |
 | Tests | pytest 9.2.0, pytest-asyncio 1.5.0 | **Validé** | Installés et exécutés au M1 |
 | Client de test | httpx2 2.16.2 | **Validé** | Starlette 1.10 déprécie httpx pour son TestClient |
@@ -548,15 +594,15 @@ Sections obligatoires :
 | PyYAML | 6.0.4 | **Validé** | Chargement et validation du catalogue au M3 |
 | Moteur de règles | 8 règles, 5 statuts, relations explicites/implicites | **Validé** | Implémenté et testé au M3 |
 | Quality gate | `CRITICAL` + `HIGH` bloquants dans la politique projet | **Validé** | Implémenté et testé au M3 |
-| Docker | Image Python 3.13 + JRE 21 + war + règles | **Validé** | Image construite, lancée et testée aux M2/M3 |
+| Docker | Image Python 3.13 + JRE 21 + war + règles | **Validé** | Image construite, lancée et testée aux M2/M3/M4 |
 | GitLab CI | Pipeline complète | **En attente** | Runner/registry à confirmer au M7 ; ne bloque pas M1-M6 |
 | Règles YAML enrichies | Métadonnées complètes | **Validé** | Demande explicite |
-| IA opt-in | Désactivée par défaut | **Validé** | Demande explicite |
-| SDK direct, sans agent | MVP | **Validé** | Demande explicite |
-| Comparaison déterministe | Ajout / suppression / modification | **Validé** | Demande explicite |
-| Stratégie de matching | `architecture.id`, puis identifiant Structurizr, puis clé naturelle ; `possible_renames` pour les cas ambigus | **Validé** | Documentée en section 8 ; tests M5 |
-| Endpoint REST `/compare` | Ajouté | **Validé** | Parité REST / MCP / CLI ; même cas d'utilisation |
-| Appels IA réels avant M4 | Aucun | **Validé** | Mode mock pour M1-M3 |
+| IA opt-in | Désactivée par défaut | **Validé** | Implémenté au M4 |
+| Appel direct sans agent | MVP | **Validé** | HTTP Chat Completions, sans framework d'agents |
+| Comparaison déterministe | Ajout / suppression / modification | **Conçu** (M5) | Non implémenté à ce stade |
+| Stratégie de matching | `architecture.id`, puis identifiant Structurizr, puis clé naturelle ; `possible_renames` pour les cas ambigus | **Conçu** (M5) | Documentée en section 8 ; tests M5 |
+| Endpoint REST `/compare` | Conçu | **Conçu** (M5) | Parité REST / MCP / CLI prévue ; non implémenté |
+| Appels IA réels | Aucun appel live exécuté | **Validé** | Mode mock pour M1-M4 ; test `live_ai` opt-in non exécuté faute de clé |
 | Persistance | Aucune dans le MVP | **Validé** | Mission |
 | Architecture Drift | Hors MVP, évolution prévue | **Validé** | Demande explicite |
 | Agent utilisant MCP | Évolution future, non implémentée | **Validé** | Demande explicite |
@@ -572,7 +618,7 @@ Sections obligatoires :
 | 2 | Valider sa structure | M2 |
 | 3 | Exécuter plusieurs règles de conformité | M3 |
 | 4 | Identifier des violations dans un modèle non conforme | M3 |
-| 5 | Obtenir une analyse qualitative de Claude | M4 |
+| 5 | Obtenir une analyse qualitative via OpenCode Go / DeepSeek, ou le mock | M4 |
 | 6 | Obtenir un rapport consolidé JSON/HTML | M6 |
 | 7 | Exécuter les mêmes fonctionnalités via MCP | M5 |
 | 8 | Exécuter les contrôles déterministes dans GitLab CI/CD | M7 |
@@ -585,8 +631,8 @@ Sections obligatoires :
 ## 14. Exigences non fonctionnelles
 
 - **Sécurité :** allowlist de chemins, subprocess sans shell, secrets en environnement, redaction, HTML échappé, MCP read-only.
-- **Performance :** timeout Structurizr 30 s, timeout Anthropic 120 s, taille maximale du DSL et du JSON exporté.
-- **Observabilité :** `analysis_id`, durée, versions, `request_id` Anthropic, usage de tokens.
+- **Performance :** timeout Structurizr 60 s, timeout IA 120 s, taille maximale du DSL, du JSON exporté et du contexte IA.
+- **Observabilité :** fournisseur, modèle, version de prompt, durée, taille du contexte, usage de tokens, avertissements de contexte et de grounding. Aucune clé ni en-tête d'authentification.
 - **Testabilité :** ports injectables, mode mock IA, fixtures de workspaces.
 - **Reproductibilité :** `uv.lock`, version Structurizr épinglée, image Docker versionnée.
 - **Portabilité :** Windows et Linux ; chemins avec espaces gérés par listes d'arguments.

@@ -1,6 +1,6 @@
 # Architecture cible — Architecture Guardian
 
-> **Statut :** architecture cible validée au Milestone 0. Les Milestones 1 et 2 sont validés. Le Milestone 3 implémente le moteur de règles déterministe ; il est en attente de validation. Le Milestone 4 n'est pas démarré.
+> **Statut :** architecture cible validée au Milestone 0. Les Milestones 1, 2 et 3 sont validés. Le Milestone 4 implémente l'analyse IA optionnelle OpenCode Go ; il est en attente de validation. Le test live n'a pas été exécuté faute de clé. Le Milestone 5 n'est pas démarré.
 > Les choix marqués « à vérifier » ou « sous réserve » doivent être confirmés aux milestones concernés.
 
 ---
@@ -13,13 +13,13 @@
 - Convertir le modèle exporté en un modèle C4 interne indépendant de Structurizr.
 - Exécuter des règles de conformité déterministes, configurables en YAML.
 - Produire un rapport JSON canonique et un rapport HTML dérivé.
-- Fournir une analyse qualitative optionnelle via Claude, sans jamais remplacer les contrôles déterministes.
+- Fournir une analyse qualitative optionnelle via OpenCode Go et DeepSeek V4.1 Flash, sans jamais remplacer les contrôles déterministes.
 - Exposer les mêmes cas d'utilisation via REST, MCP et CLI.
 - Intégrer les contrôles dans GitLab CI/CD.
 
 ### Contraintes
 
-- Domaine sans dépendance à FastAPI, Structurizr, Anthropic ou MCP.
+- Domaine sans dépendance à FastAPI, Structurizr, OpenCode Go, SDK IA, client HTTP ou MCP.
 - Aucun accès arbitraire au système de fichiers.
 - Aucun secret dans les logs, rapports ou artifacts.
 - Aucune persistance en base dans le MVP.
@@ -38,12 +38,12 @@ C4Context
   System(guardian, "Architecture Guardian", "Valide un modèle C4, exécute des règles déterministes, produit un rapport et une analyse IA optionnelle")
 
   System_Ext(structurizr, "Structurizr", "Outil officiel : validation du DSL et export JSON")
-  System_Ext(claude, "API Anthropic", "Analyse qualitative optionnelle via Claude")
+  System_Ext(opencode, "API OpenCode Go", "Analyse qualitative optionnelle via DeepSeek V4.1 Flash")
   System_Ext(gitlab, "GitLab CI", "Exécution automatisée des contrôles et publication des rapports")
 
   Rel(architect, guardian, "Utilise via REST, MCP ou CLI")
   Rel(guardian, structurizr, "Valide le DSL et exporte le workspace en JSON")
-  Rel(guardian, claude, "Appel structuré, uniquement si l'IA est activée")
+  Rel(guardian, opencode, "Appel Chat Completions unique, uniquement si l'IA est activée")
   Rel(gitlab, guardian, "Exécute validate, analyze et report")
 ```
 
@@ -66,7 +66,7 @@ C4Container
   Container(files, "Fichiers", "Système de fichiers", "Workspaces DSL, règles YAML, rapports JSON/HTML")
 
   System_Ext(structurizr, "Structurizr", "Validation et export JSON")
-  System_Ext(claude, "API Anthropic", "Analyse IA optionnelle")
+  System_Ext(opencode, "API OpenCode Go", "Analyse IA optionnelle")
 
   Rel(architect, rest, "Appels HTTP")
   Rel(architect, mcp, "Outils MCP")
@@ -75,7 +75,7 @@ C4Container
   Rel(mcp, core, "Appelle les cas d'utilisation")
   Rel(cli, core, "Appelle les cas d'utilisation")
   Rel(core, structurizr, "Subprocess sans shell")
-  Rel(core, claude, "SDK Anthropic, si activé")
+  Rel(core, opencode, "Chat Completions via httpx2, si activé")
   Rel(core, files, "Lecture allowlistée / écriture des rapports")
 ```
 
@@ -106,7 +106,7 @@ flowchart TB
   subgraph Infrastructure
     STRUCT[Adaptateur Structurizr]
     YAML[Adaptateur règles YAML]
-    AI[Adaptateur Anthropic]
+    AI[Adaptateur OpenCode Go / mock / désactivé]
     REPORT[Adaptateur reporting]
     CONFIG[Configuration / logging]
   end
@@ -130,9 +130,9 @@ flowchart TB
 
 | Couche | Responsabilité | Ne doit pas |
 |---|---|---|
-| **Domain** | Modèle C4, value objects, règles, résultats, analyse, rapport | Connaître FastAPI, Structurizr, Anthropic, MCP, Pydantic |
+| **Domain** | Modèle C4, value objects, règles, résultats, analyse, rapport | Connaître FastAPI, Structurizr, OpenCode Go, SDK IA, client HTTP, MCP, Pydantic |
 | **Application** | Cas d'utilisation, ports, orchestration, politiques | Appeler un adaptateur concret |
-| **Infrastructure** | Implémenter les ports : Structurizr, YAML, Anthropic, reporting, config, logging | Contenir des règles métier |
+| **Infrastructure** | Implémenter les ports : Structurizr, YAML, OpenCode Go, reporting, config, logging | Contenir des règles métier |
 | **Interfaces** | Valider les entrées, appeler les cas d'utilisation, mapper les sorties | Dupliquer une règle ou un calcul métier |
 | **Bootstrap** | Assembler les dépendances et les adaptateurs | Contenir de la logique métier |
 
@@ -185,9 +185,11 @@ interfaces ──► application ──► domain
 
 ### Analyse et rapport
 
-- `AIAnalysis` : résumé, assessment, findings, recommandations, informations manquantes, avertissements de grounding.
-- `AIFinding` : source (`MODEL_OBSERVATION` / `AI_INFERENCE`), sévérité, composants, relations, règles liées, preuves, confiance, recommandation.
-- `ConsolidatedReport` : résultats déterministes, analyse IA, recommandations, synthèse, métadonnées de traçabilité.
+- `ArchitectureAnalysisRequest` : contexte typé, expurgé et borné (workspace, éléments, relations, résultats M3, avertissements).
+- `ArchitectureAnalysisReport` : statut, synthèse, évaluation globale, risques, recommandations, observations, hypothèses, informations manquantes, avertissements de contexte et de grounding, métadonnées.
+- `ArchitectureRisk` : identifiant, titre, description, sévérité, confiance, éléments/relations affectés, règles liées, preuves, recommandation, `grounded`.
+- `ArchitectureRecommendation` : identifiant, titre, description, priorité, risques/règles liés, références, preuves, `grounded`.
+- `EvidenceReference` : source (`MODEL_OBSERVATION` / `M3_RULE_RESULT` / `AI_INFERENCE`), description, élément, relation, règle.
 - `ArchitectureComparison` : éléments et relations ajoutés, supprimés, modifiés, ainsi que les `possible_renames` ambigus.
 
 ### Règles et évaluation
@@ -208,7 +210,7 @@ interfaces ──► application ──► domain
 |---|---|---|
 | `ArchitectureLoader` | Valider, exporter et charger un workspace en modèle interne | `StructurizrArchitectureLoader` + `JsonWorkspaceMapper` |
 | `RuleCatalogLoader` | Charger et valider le catalogue YAML | `YamlRuleCatalogLoader` + `RuleRegistry` |
-| `AIAnalyzer` | Produire une analyse qualitative | `AnthropicAIAnalyzer`, `MockAIAnalyzer` |
+| `ArchitectureAnalysisProvider` | Produire une analyse qualitative à partir d'un contexte sûr | `OpenCodeGoArchitectureAnalysisProvider`, `MockArchitectureAnalysisProvider`, `DisabledArchitectureAnalysisProvider` |
 | `ReportWriter` | Écrire le rapport JSON | `JsonReportWriter` |
 | `ReportRenderer` | Produire le HTML | `JinjaHtmlReportRenderer` |
 | `Clock` | Fournir l'heure pour la traçabilité | `SystemClock` |
@@ -219,11 +221,12 @@ interfaces ──► application ──► domain
 - Les ports sont des `Protocol` dans `application/ports/`.
 - Les adaptateurs sont dans `infrastructure/`.
 - Les erreurs d'infrastructure sont traduites en erreurs applicatives explicites.
-- Aucun type Structurizr, Anthropic ou MCP ne traverse un port.
+- Aucun type Structurizr, OpenCode Go, `httpx2`, Pydantic ou MCP ne traverse un port.
 - L'`ArchitectureLoader` encapsule totalement Structurizr : le domaine ne sait pas que Structurizr existe.
 - Le use case `LoadArchitecture` dépend uniquement du port `ArchitectureLoader`.
 - Le use case `EvaluateArchitecture` dépend de `ArchitectureLoader`, `RuleCatalogLoader`, `RuleEngine` et `QualityGateEvaluator`.
-- Le domaine des règles ne dépend ni de PyYAML, ni de Pydantic, ni de Structurizr.
+- Le use case `AnalyzeArchitecture` dépend de `ArchitectureAnalysisProvider`, `AnalysisContextBuilder` et `AnalysisGroundingValidator`.
+- Le domaine des règles et de l'analyse ne dépend ni de PyYAML, ni de Pydantic, ni de Structurizr, ni d'un SDK IA.
 
 ---
 
@@ -243,21 +246,31 @@ Interface / script
   → LoadedArchitecture
 ```
 
-Le chargement et le mapping sont opérationnels au M2. L'exécution des règles sera ajoutée au M3.
+Le chargement et le mapping sont opérationnels au M2. L'évaluation déterministe est opérationnelle au M3.
 
-### 7.2 Analyse consolidée
+### 7.2 Analyse qualitative M4
 
 ```text
-ValidateArchitecture
-  → ValidationReport
-  → si IA activée :
-      AIAnalyzer.analyze(model, validation, standards)
-          → prompt structuré
-          → réponse JSON validée par Pydantic
-          → grounding contre le modèle
-  → ReportAssembler
-  → ConsolidatedReport
+EvaluateArchitecture (M3)
+  → EvaluationReport (immuable)
+  → AnalyzeArchitecture (M4)
+      → AnalysisContextBuilder
+          → contexte typé, expurgé, tronqué, borné
+      → ArchitectureAnalysisProvider.analyze(request)
+          → Disabled | Mock | OpenCode Go
+              → un appel Chat Completions sans état
+              → JSON validé par Pydantic strict
+      → AnalysisGroundingValidator
+          → références vérifiées contre le modèle C4 et le rapport M3
+          → grounded calculé par l'application
+  → ArchitectureAnalysisReport (séparé de M3)
 ```
+
+- M3 reste autoritaire pour les règles, le statut global et le quality gate.
+- M4 ne modifie jamais `EvaluationReport`, `RuleResult` ou `QualityGateResult`.
+- Une erreur M4 est isolée et ne change jamais le gate M3.
+- Le mode mock est déterministe et sans réseau ; le mode désactivé retourne `SKIPPED`.
+- Le contexte est délimité par un nonce aléatoire ; aucun outil n'est exposé au modèle.
 
 ### 7.3 Comparaison déterministe
 
@@ -279,13 +292,14 @@ WorkspaceLoader.load(target)
 ### 7.4 Rapport
 
 ```text
-ConsolidatedReport
+EvaluationReport (M3) + ArchitectureAnalysisReport (M4)
+  → futur ReportAssembler (M6)
   → JsonReportWriter
   → JinjaHtmlReportRenderer
   → fichiers dans le répertoire de rapports autorisé
 ```
 
-Le JSON est canonique. Le HTML est dérivé et auto-échappé.
+Les rapports M3 et M4 restent séparés au M4. Le JSON consolidé et le HTML dérivé sont prévus au M6. Le HTML sera auto-échappé.
 
 ### 7.5 Mapping Structurizr → modèle interne
 
@@ -338,7 +352,7 @@ Script / future interface
 | DSL inline / workspace référencé | Non fiable | Taille, extension, allowlist, validation Structurizr |
 | Descriptions et propriétés du modèle | Non fiable | Traitées comme données, jamais comme instructions |
 | Sortie Structurizr | Non fiable | Parsing strict, timeout, taille bornée |
-| Réponse Anthropic | Non fiable | Schéma Pydantic, grounding, rejet des références inconnues |
+| Réponse OpenCode Go | Non fiable | JSON Pydantic strict, grounding, suppression des références inconnues |
 | Entrées REST/MCP | Non fiable | Pydantic strict, allowlist de chemins |
 | Rapports | Sensible | Pas de secrets, pas de chemins absolus, HTML échappé |
 
@@ -349,8 +363,12 @@ Script / future interface
 - Références de workspace limitées à `architecture/` (ou racines configurées).
 - Taille maximale du DSL et du JSON exporté.
 - Secrets en variables d'environnement, `SecretStr`, filtre de redaction.
-- Propriétés sensibles expurgées avant appel Anthropic.
-- IA désactivée par défaut.
+- Propriétés et textes sensibles expurgés avant appel OpenCode Go.
+- Contexte borné, troncatures et omissions signalées.
+- Contexte non fiable délimité par un nonce aléatoire ; aucun outil exposé au modèle.
+- IA désactivée par défaut ; un seul appel sans état, sans retry.
+- `grounded` calculé par l'application, jamais accepté du modèle.
+- Aucune clé, aucun en-tête, aucun prompt complet ni réponse complète dans les logs.
 - MCP en lecture seule, annotations explicites.
 - HTML auto-échappé.
 
@@ -364,11 +382,12 @@ Script / future interface
 - M1 : API FastAPI avec `GET /health` et alias `GET /api/v1/health`.
 - Java 21+ et war Structurizr 2026.09.19 à partir du M2.
 - API, MCP et CLI lancés depuis le même environnement virtuel aux milestones concernés.
+- M4 : analyse IA désactivée par défaut ; mode mock sans clé et sans réseau ; mode OpenCode Go avec `OPENCODE_API_KEY`.
 - Aucune base de données.
 
 ### Docker
 
-Implémenté et testé aux M2/M3. Réutilisé par la CI au M7.
+Implémenté et testé aux M2/M3. Le code M4 est intégré à l'image ; l'image M4 doit être reconstruite et testée. Réutilisé par la CI au M7.
 
 - Image applicative basée sur `python:3.13-slim`.
 - JRE OpenJDK 21 ajouté à l'image.
@@ -409,7 +428,7 @@ Aucun de ces ports n'est implémenté dans le MVP.
 
 ### 10.2 Agent IA utilisant des outils MCP
 
-Prévu hors MVP. Le port `AIAnalyzer` permet une future implémentation `ToolUsingAIAnalyzer` sans modifier le domaine ni les cas d'utilisation. Les outils MCP réutiliseront les mêmes cas d'utilisation. Toute opération modificatrice devra nécessiter une validation humaine explicite.
+Prévu hors MVP. Le port `ArchitectureAnalysisProvider` permet une future implémentation avec outils MCP sans modifier le domaine ni le cas d'utilisation `AnalyzeArchitecture`. Les outils MCP réutiliseront les mêmes cas d'utilisation. Toute opération modificatrice devra nécessiter une validation humaine explicite.
 
 ### 10.3 Nouvelles règles
 
@@ -425,7 +444,7 @@ Une nouvelle interface (par exemple un client web) doit appeler les cas d'utilis
 
 ## 11. Limites et hypothèses
 
-- Le socle M1 couvre la configuration, le logging, la gestion d'erreurs REST et le health check. Le M2 ajoute le chargement Structurizr et le modèle C4 interne. Le M3 ajoute le moteur de règles déterministe. Aucune IA, MCP ou CLI définitive n'est encore implémentée.
+- Le socle M1 couvre la configuration, le logging, la gestion d'erreurs REST et le health check. Le M2 ajoute le chargement Structurizr et le modèle C4 interne. Le M3 ajoute le moteur de règles déterministe. Le M4 ajoute l'analyse qualitative optionnelle, le contexte sûr et le grounding. Aucun MCP ni CLI définitive n'est encore implémenté.
 - Le MVP consomme le JSON officiel exporté par Structurizr. Les constructions C4 non mappées sont signalées par diagnostics, jamais inventées.
 - Les règles travaillent sur le modèle interne, jamais sur le DSL ou le JSON brut.
 - Les relations implicites Structurizr sont conservées mais exclues par défaut des règles métier.
@@ -434,6 +453,9 @@ Une nouvelle interface (par exemple un client web) doit appeler les cas d'utilis
 - La comparaison privilégie les identifiants stables ; sans identifiant, un renommage peut rester ambigu et est exposé dans `possible_renames`.
 - Aucun historique d'analyse n'est persisté.
 - L'analyse IA est qualitative et non exhaustive ; elle ne remplace pas une revue d'architecture humaine.
+- Le test live OpenCode Go n'a pas été exécuté faute de clé ; le chemin `chat/completions`, le support de `response_format` et les erreurs `429` restent à vérifier.
+- L'URL de base fournie diffère de celle publiée dans les métadonnées du modèle ; elle reste configurable.
+- Les conditions et limites d'usage d'OpenCode Go s'appliquent à l'usage déployé.
 - L'exécution réelle de Structurizr, le mapping JSON et la compatibilité Java ont été validés au M2 avec Java 27 local et Java 21 dans Docker.
 - La compatibilité réelle de l'API MCP v2 reste à vérifier au M5.
 - La disponibilité d'un runner GitLab reste à confirmer ; elle ne bloque pas M1-M6.

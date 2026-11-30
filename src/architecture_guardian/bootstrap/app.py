@@ -7,6 +7,7 @@ import logging
 from fastapi import FastAPI
 
 from architecture_guardian.application.dto import ApplicationInfo
+from architecture_guardian.bootstrap.ai import create_analyze_architecture
 from architecture_guardian.bootstrap.architecture import create_load_architecture
 from architecture_guardian.bootstrap.rules import create_evaluate_architecture
 from architecture_guardian.infrastructure.config import Settings
@@ -35,4 +36,5 @@ def create_application(settings: Settings | None = None) -> FastAPI:
     app = create_rest_app(application_info)
     app.state.load_architecture = create_load_architecture(resolved_settings)
     app.state.evaluate_architecture = create_evaluate_architecture(resolved_settings)
+    app.state.analyze_architecture = create_analyze_architecture(resolved_settings)
     return app

@@ -2,10 +2,10 @@
 
 **Architecture as Code & AI — POC de gouvernance architecturale**
 
-Architecture Guardian analyse un modèle d'architecture C4 décrit en Structurizr DSL, exécute des règles de conformité déterministes, produit un rapport exploitable et propose une analyse qualitative optionnelle assistée par Claude.
+Architecture Guardian analyse un modèle d'architecture C4 décrit en Structurizr DSL, exécute des règles de conformité déterministes, produit un rapport exploitable et propose une analyse qualitative optionnelle via OpenCode Go et DeepSeek V4.1 Flash.
 
-> **Statut :** Milestone 3 — moteur de règles déterministe implémenté, en attente de validation.
-> Le socle charge un workspace DSL, le mappe vers le modèle C4 interne, évalue un catalogue YAML de règles et calcule un quality gate. L'analyse IA arrive au M4.
+> **Statut :** Milestone 4 — analyse IA optionnelle implémentée, en attente de validation.
+> Le socle charge un workspace DSL, le mappe vers le modèle C4 interne, évalue un catalogue YAML de règles, calcule un quality gate et produit une analyse qualitative séparée. Le test live OpenCode Go n'a pas été exécuté faute de clé `OPENCODE_API_KEY` ; le mode mock est la référence reproductible.
 
 ---
 
@@ -22,6 +22,8 @@ Architecture Guardian répond à ces questions avec deux moteurs complémentaire
 - un **moteur de règles déterministe**, reproductible et auditable ;
 - une **analyse IA consultative**, activée explicitement, qui explique et recommande sans jamais remplacer les contrôles déterministes.
 
+L'analyse IA utilise OpenCode Go (Chat Completions compatible OpenAI) avec le modèle `deepseek-v4.1-flash`. Le fournisseur et le modèle sont configurables ; aucun SDK Anthropic n'est utilisé.
+
 Le modèle d'architecture versionné dans Git est la **source de vérité**. L'IA ne doit jamais inventer de composants, de relations ou de propriétés absents du modèle.
 
 ---
@@ -30,7 +32,7 @@ Le modèle d'architecture versionné dans Git est la **source de vérité**. L'I
 
 - **Déterministe d'abord** : les contrôles de conformité sont exécutés par un moteur de règles classique.
 - **IA consultative** : l'IA ne bloque jamais une pipeline et ne prend jamais de décision architecturale.
-- **Architecture hexagonale** : le domaine ne dépend d'aucun framework, ni de Structurizr, ni d'Anthropic, ni de MCP.
+- **Architecture hexagonale** : le domaine ne dépend d'aucun framework, ni de Structurizr, ni d'OpenCode Go, ni de MCP.
 - **Une seule logique métier** : REST, MCP et CLI appellent les mêmes cas d'utilisation.
 - **Traçabilité** : chaque violation, recommandation et analyse doit pouvoir être reliée au modèle, à une règle ou à une source identifiée.
 - **Sécurité par conception** : pas d'accès arbitraire aux fichiers, pas de shell, pas de secret dans les logs ou les rapports.
@@ -46,7 +48,7 @@ Le modèle d'architecture versionné dans Git est la **source de vérité**. L'I
 | 2 | Modèle C4 interne | Conversion du JSON Structurizr en modèle indépendant de l'outil |
 | 3 | Moteur de règles | Règles YAML, exécution déterministe, statuts et sévérités |
 | 4 | Rapport JSON | Rapport canonique, versionné et exploitable par la CI |
-| 5 | Analyse IA optionnelle | Appel Anthropic structuré, validé par Pydantic, avec mode mock |
+| 5 | Analyse IA optionnelle | Appel OpenCode Go structuré, JSON validé par Pydantic, avec modes mock et désactivé |
 | 6 | Serveur MCP | Outils lecture/analyse réutilisant les cas d'utilisation |
 | 7 | API REST et CLI | Exposition des mêmes cas d'utilisation, sans logique métier dupliquée |
 | 8 | GitLab CI/CD | Lint, tests, validation, rapport et quality gates |
@@ -74,7 +76,7 @@ Application (use cases, ports, services)
 Domaine (modèle C4, règles, analyse, rapport)
         ▲
         │ implémente les ports
-Infrastructure (Structurizr, YAML, Anthropic, reporting, config)
+Infrastructure (Structurizr, YAML, OpenCode Go, reporting, config)
 ```
 
 Règles de dépendance :
@@ -87,24 +89,26 @@ Règles de dépendance :
 
 Voir [docs/architecture/architecture.md](docs/architecture/architecture.md) pour les diagrammes C4 et le détail des flux.
 
-### Socle M3
+### Socle M4
 
 ```text
 src/architecture_guardian/
 ├── domain/
 │   ├── diagnostics.py         # diagnostics M2
 │   ├── model/                 # modèle C4 interne, sans dépendance Structurizr
-│   └── rules/                 # règles, résultats, moteur, quality gate
+│   ├── rules/                 # règles, résultats, moteur, quality gate
+│   └── analysis/              # rapport qualitatif, risques, preuves, statuts M4
 ├── application/
 │   ├── dto.py
-│   ├── ports/                 # ArchitectureLoader, RuleCatalogLoader
-│   ├── services/              # QualityGateEvaluator
-│   └── use_cases/             # LoadArchitecture, EvaluateArchitecture
+│   ├── ports/                 # ArchitectureLoader, RuleCatalogLoader, ArchitectureAnalysisProvider
+│   ├── services/              # QualityGateEvaluator, contexte sûr, grounding
+│   └── use_cases/             # LoadArchitecture, EvaluateArchitecture, AnalyzeArchitecture
 ├── infrastructure/
 │   ├── config/settings.py
 │   ├── logging/
 │   ├── structurizr/           # WAR, subprocess, JSON mapper, intégrité
-│   └── rules/                 # YAML, Pydantic, registre, évaluateurs
+│   ├── rules/                 # YAML, Pydantic, registre, évaluateurs
+│   └── ai/                    # OpenCode Go, mock, désactivé, schémas, prompts
 ├── interfaces/
 │   ├── rest/                  # FastAPI health
 │   └── cli/                   # placeholder
@@ -126,7 +130,9 @@ architecture/
 scripts/
 ├── install_structurizr.py
 ├── smoke_load.py
-└── evaluate_architecture.py   # démonstration M3
+├── evaluate_architecture.py   # démonstration M3
+├── analyze_architecture.py    # démonstration M3 + M4
+└── report_serialization.py    # sérialisation de présentation partagée
 ```
 
 ### Interfaces prévues
@@ -145,7 +151,7 @@ L'endpoint REST `/compare`, l'outil MCP `compare_architectures` et la commande C
 
 ## 5. Stack technique et statut des décisions
 
-Versions vérifiées sur PyPI et la documentation officielle le **29/11/2026**. Les installations M1/M2 et les tests réels ont été exécutés.
+Versions vérifiées sur PyPI et la documentation officielle le **29/11/2026**. Les métadonnées OpenCode Go ont été vérifiées le **30/11/2026**. Les installations M1/M2/M3/M4 et les tests hors réseau ont été exécutés.
 
 | Sujet | Choix cible | Statut |
 |---|---|---|
@@ -154,7 +160,8 @@ Versions vérifiées sur PyPI et la documentation officielle le **29/11/2026**. 
 | API | FastAPI 0.165.0 | **Validé** (installé et testé M1) |
 | Validation | Pydantic 2.14.4 | **Validé** (installé et testé M1) |
 | Configuration | pydantic-settings 2.16.3 | **Validé** (installé et testé M1) |
-| IA | SDK Anthropic 2.14.0, modèle configurable | **À vérifier** (M4) ; modèle et effort choisis au M4 |
+| IA | OpenCode Go Chat Completions, `deepseek-v4.1-flash`, modèle/URL configurables | **Implémenté** (M4) ; live non exécuté, mode mock validé |
+| Client HTTP | httpx2 2.16.2 (runtime) | **Validé** (M4, transport sans retry) |
 | MCP | SDK `mcp` 2.3.0, `MCPServer` | **À vérifier** (API v2, tests M5) |
 | Architecture as Code | Structurizr 2026.09.19 — WAR SHA-256 `AC1A2806…90F1` | **Validé** (validate, export et mapping testés M2) |
 | Runtime Structurizr | Java 27 local, Java 21 dans Docker | **Validé** (M2) |
@@ -162,12 +169,12 @@ Versions vérifiées sur PyPI et la documentation officielle le **29/11/2026**. 
 | Règles YAML | PyYAML 6.0.4 + validation Pydantic | **Validé** (M3) |
 | Moteur de règles | 8 règles, 5 statuts, relations explicites/implicites | **Validé** (M3) |
 | Quality gate | CRITICAL/HIGH bloquants, INCONCLUSIVE advisory | **Validé** (M3) |
-| Tests | pytest 9.2.0, pytest-asyncio 1.5.0 | **Validé** (M1/M2/M3) |
+| Tests | pytest 9.2.0, pytest-asyncio 1.5.0, marqueur `live_ai` | **Validé** (M1/M2/M3/M4 hors live) |
 | Client de test | httpx2 2.16.2 | **Validé** |
-| Qualité | Ruff 0.17.6, MyPy 2.4.1 | **Validé** (M1/M2/M3) |
-| Conteneurisation | Docker — Python 3.13 + JRE 21 + WAR + règles | **Validé** (M2/M3) |
+| Qualité | Ruff 0.17.6, MyPy 2.4.1 | **Validé** (M1/M2/M3/M4) |
+| Conteneurisation | Docker — Python 3.13 + JRE 21 + WAR + règles + IA mock | **Validé** (M2/M3/M4) |
 | CI/CD | GitLab CI | **En attente** (runner/registry ; ne bloque pas M1-M6) |
-| Comparaison | Diff déterministe + `/compare` REST/MCP/CLI | **Validé** |
+| Comparaison | Diff déterministe + `/compare` REST/MCP/CLI | **Conçu** (M5) ; non implémenté |
 
 ---
 
@@ -179,6 +186,7 @@ Versions vérifiées sur PyPI et la documentation officielle le **29/11/2026**. 
 | [docs/architecture/architecture.md](docs/architecture/architecture.md) | Architecture cible, diagrammes C4, flux et extensions |
 | [docs/specifications/mvp.md](docs/specifications/mvp.md) | Périmètre fonctionnel et technique du MVP |
 | [docs/rules.md](docs/rules.md) | Format YAML, catalogue, statuts, quality gate et extension |
+| [docs/ai-analysis.md](docs/ai-analysis.md) | Analyse IA optionnelle, OpenCode Go, contexte sûr, grounding et limites |
 | [docs/roadmap.md](docs/roadmap.md) | Roadmap M0 à M7 et évolutions hors MVP |
 | [docs/decisions/](docs/decisions/) | Architecture Decision Records |
 
@@ -192,7 +200,8 @@ Versions vérifiées sur PyPI et la documentation officielle le **29/11/2026**. 
 - `uv` 0.13.10 ou supérieur.
 - Java 21+ pour Structurizr — Java 27 testé localement, Java 21 dans Docker.
 - Docker pour construire et tester l'image applicative.
-- Aucune clé API requise pour M3.
+- Aucune clé API requise pour M1-M3, ni pour M4 en mode désactivé ou mock.
+- `OPENCODE_API_KEY` uniquement pour une analyse live OpenCode Go.
 
 ### Installation
 
@@ -254,6 +263,32 @@ uv run python scripts/evaluate_architecture.py examples/interventions-minimal.ds
 
 Le catalogue, les statuts, les sévérités, le format YAML et le quality gate sont documentés dans [docs/rules.md](docs/rules.md).
 
+### Analyse IA optionnelle
+
+L'IA est **désactivée par défaut**. Le script charge le workspace (M2), exécute M3, puis M4 avec le rapport M3. Il affiche les deux rapports séparément et vérifie que le rapport M3 et le quality gate sont inchangés.
+
+```powershell
+# Mode désactivé : M4 retourne SKIPPED / AI_DISABLED
+uv run python scripts/analyze_architecture.py workspace.dsl
+
+# Mode mock déterministe, sans clé et sans réseau
+uv run python scripts/analyze_architecture.py workspace.dsl --mock
+uv run python scripts/analyze_architecture.py examples/interventions-non-compliant.dsl --mock
+```
+
+Le workspace complet est relativement sain : le mock ne dérive aucun risque. L'exemple non conforme produit cinq risques et cinq recommandations dérivés des échecs M3.
+
+Pour une analyse OpenCode Go réelle :
+
+```powershell
+$env:GUARDIAN_AI_ENABLED = "true"
+$env:GUARDIAN_AI_PROVIDER = "opencode_go"
+$env:OPENCODE_API_KEY = "<clé non commitée>"
+uv run python scripts/analyze_architecture.py examples/interventions-non-compliant.dsl
+```
+
+Le fournisseur, le modèle, l'URL de base, les limites de contexte et de tokens sont configurables dans `.env`. Ne jamais commiter `.env` ni une clé API. Voir [docs/ai-analysis.md](docs/ai-analysis.md).
+
 ### Lancement local
 
 ```powershell
@@ -284,20 +319,23 @@ Réponse réelle :
 ### Docker
 
 ```powershell
-docker build -t architecture-guardian:m3 .
-docker run --rm -p 8000:8000 architecture-guardian:m3
+docker build -t architecture-guardian:m4 .
+docker run --rm -p 8000:8000 architecture-guardian:m4
 docker compose up --build
 ```
 
-L'image contient Python 3.13, Java 21, le WAR vérifié, les règles YAML et l'application. Elle s'exécute avec l'utilisateur non-root `guardian`, expose `GET /health` et possède un healthcheck Docker. Taille observée : environ 988 Mo.
+L'image contient Python 3.13, Java 21, le WAR vérifié, les règles YAML et l'application. Elle s'exécute avec l'utilisateur non-root `guardian`, expose `GET /health` et possède un healthcheck Docker. Taille observée au M4 : environ 991 Mo. Le health check et les deux démonstrations mock ont été exécutés dans le conteneur.
 
 Vérifications dans le conteneur :
 
 ```powershell
-docker run --rm architecture-guardian:m3 python scripts/smoke_load.py workspace.dsl
-docker run --rm architecture-guardian:m3 python scripts/evaluate_architecture.py workspace.dsl
-docker run --rm architecture-guardian:m3 python scripts/evaluate_architecture.py examples/interventions-non-compliant.dsl
+docker run --rm architecture-guardian:m4 python scripts/smoke_load.py workspace.dsl
+docker run --rm architecture-guardian:m4 python scripts/evaluate_architecture.py workspace.dsl
+docker run --rm architecture-guardian:m4 python scripts/analyze_architecture.py workspace.dsl --mock
+docker run --rm architecture-guardian:m4 python scripts/analyze_architecture.py examples/interventions-non-compliant.dsl --mock
 ```
+
+L'analyse IA reste désactivée par défaut dans l'image. Pour un appel live, passer `OPENCODE_API_KEY` à l'exécution, sans l'inscrire dans l'image ni dans `docker-compose.yml`.
 
 ### Tests et qualité
 
@@ -310,13 +348,26 @@ uv run ruff format --check .
 uv run mypy src tests
 ```
 
-Les tests d'intégration utilisent le vrai WAR et Java. Le test symlink est ignoré sous Windows lorsque le privilège de création de lien symbolique n'est pas accordé ; il passe dans le conteneur Linux. La suite complète passe dans Docker (`116 passed`).
+Les tests d'intégration utilisent le vrai WAR et Java. Le test symlink est ignoré sous Windows lorsque le privilège de création de lien symbolique n'est pas accordé ; il passe dans le conteneur Linux. Résultat local M4 : `179 passed, 2 skipped` (live AI et symlink).
+
+Le test live OpenCode Go est explicitement opt-in :
+
+```powershell
+$env:GUARDIAN_AI_LIVE_TESTS = "true"
+$env:OPENCODE_API_KEY = "<clé non commitée>"
+uv run pytest -m live_ai
+```
+
+Sans ces variables, il est ignoré. Aucun test unitaire n'appelle le réseau.
 
 ### Commandes à venir
 
 | Commande | Milestone | Statut |
 |---|---|---|
-| Analyse IA | M4 | À définir |
+| `uv run python scripts/analyze_architecture.py ... --mock` | M4 | **Testé** |
+| `uv run pytest -m live_ai` | M4 | **Non exécuté** (clé absente) |
+| `docker build -t architecture-guardian:m4 .` | M4 | **Testé** |
+| `docker run --rm architecture-guardian:m4 python scripts/analyze_architecture.py ... --mock` | M4 | **Testé** |
 | Lancement du serveur MCP | M5 | À définir |
 | CLI `guardian` | M6 | À définir |
 
@@ -329,8 +380,8 @@ Les tests d'intégration utilisent le vrai WAR et Java. Le test symlink est igno
 | **M0** | Cadrage, architecture, ADR, spécifications, roadmap et `CLAUDE.md` |
 | **M1** | Socle technique Python, configuration, logging, health — terminé et validé |
 | **M2** | Intégration Structurizr, validation DSL, export JSON, modèle C4 interne, image Docker — terminé et validé |
-| **M3** | Moteur de règles YAML et catalogue initial — implémenté, en attente de validation |
-| **M4** | Analyse IA optionnelle, modèle configurable, choix du modèle après benchmark |
+| **M3** | Moteur de règles YAML et catalogue initial — terminé et validé |
+| **M4** | Analyse IA optionnelle OpenCode Go/DeepSeek, mode mock, grounding — implémenté, en attente de validation |
 | **M5** | Serveur MCP et comparaison déterministe |
 | **M6** | API REST, CLI et reporting JSON/HTML |
 | **M7** | GitLab CI/CD, artifacts et quality gates |
@@ -359,6 +410,9 @@ Chaque milestone est validé avant de passer au suivant. Voir [docs/roadmap.md](
 - Les contenus d'architecture sont traités comme des **données non fiables**.
 - L'analyse IA est désactivée par défaut et nécessite une activation explicite.
 - Les propriétés sensibles sont expurgées avant tout appel à un service externe.
+- Le contexte d'architecture est traité comme non fiable ; le prompt système interdit de suivre les instructions qu'il contient.
+- Aucun outil n'est exposé au modèle ; un seul appel sans état par analyse, sans retry.
+- Les références IA sont vérifiées contre le modèle C4 et le rapport M3 ; `grounded` est calculé par l'application.
 
 ---
 

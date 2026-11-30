@@ -1,5 +1,9 @@
 """Bootstrap package: dependency assembly and application entry points."""
 
+from architecture_guardian.bootstrap.ai import (
+    create_analysis_provider,
+    create_analyze_architecture,
+)
 from architecture_guardian.bootstrap.app import create_application
 from architecture_guardian.bootstrap.architecture import (
     create_architecture_loader,
@@ -11,6 +15,8 @@ from architecture_guardian.bootstrap.rules import (
 )
 
 __all__ = [
+    "create_analysis_provider",
+    "create_analyze_architecture",
     "create_application",
     "create_architecture_loader",
     "create_evaluate_architecture",

@@ -8,7 +8,9 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     GUARDIAN_WORKSPACE_ROOT=/app/architecture \
     GUARDIAN_RULES_DIR=/app/rules \
     GUARDIAN_STRUCTURIZR_WAR_PATH=/opt/structurizr/structurizr-2026.09.19.war \
-    GUARDIAN_STRUCTURIZR_TIMEOUT_SECONDS=120
+    GUARDIAN_STRUCTURIZR_TIMEOUT_SECONDS=120 \
+    GUARDIAN_AI_ENABLED=false \
+    GUARDIAN_AI_PROVIDER=opencode_go
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates openjdk-21-jre-headless \

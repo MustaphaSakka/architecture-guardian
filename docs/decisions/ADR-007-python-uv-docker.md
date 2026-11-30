@@ -13,7 +13,7 @@ Le projet doit disposer d'un environnement :
 
 - moderne et supporté ;
 - reproductible localement et en CI ;
-- compatible avec FastAPI, Pydantic, Anthropic et MCP ;
+- compatible avec FastAPI, Pydantic, OpenCode Go et MCP ;
 - capable d'exécuter Structurizr (Java 21+) ;
 - simple à installer sur Windows et Linux.
 
@@ -39,7 +39,6 @@ Le poste local ne dispose que de Python 3.10.1, insuffisant pour FastAPI 0.165 (
 | Pydantic | 2.14.4 | ≥ 3.10 |
 | pydantic-settings | 2.16.3 | ≥ 3.11 |
 | Uvicorn | 0.55.0 | ≥ 3.11 |
-| anthropic | 2.14.0 | ≥ 3.10 |
 | mcp | 2.3.0 | ≥ 3.10 |
 | pytest | 9.2.0 | ≥ 3.10 |
 | pytest-asyncio | 1.5.0 | ≥ 3.10 |
@@ -49,9 +48,9 @@ Le poste local ne dispose que de Python 3.10.1, insuffisant pour FastAPI 0.165 (
 | PyYAML | 6.0.4 | ≥ 3.10 |
 | httpx2 | 2.16.2 | ≥ 3.11 |
 
-Les métadonnées PyPI de ces versions ont été vérifiées au M0. Les dépendances du socle M1/M2/M3 (FastAPI, Pydantic, pydantic-settings, Uvicorn, pytest, Ruff, MyPy, httpx2, PyYAML) ont été installées et testées. Anthropic, MCP et Jinja2 restent à installer aux milestones concernés. `httpx2` remplace `httpx` pour le `TestClient` de Starlette 1.10, qui déprécie l'ancien client HTTP.
+Les métadonnées PyPI de ces versions ont été vérifiées au M0. Les dépendances du socle M1/M2/M3/M4 (FastAPI, Pydantic, pydantic-settings, Uvicorn, pytest, Ruff, MyPy, httpx2, PyYAML) ont été installées et testées. MCP et Jinja2 restent à installer aux milestones concernés. `httpx2` est une dépendance runtime pour l'adaptateur OpenCode Go et remplace `httpx` pour le `TestClient` de Starlette 1.10, qui déprécie l'ancien client HTTP. Le SDK Anthropic n'est plus utilisé (voir ADR-004).
 
-### Vérifications Docker aux M2/M3
+### Vérifications Docker aux M2/M3/M4
 
 - Image construite avec `python:3.13-slim`, OpenJDK 21, le WAR vérifié et les règles YAML.
 - Exécution non-root : `uid=10001(guardian)`.
@@ -60,7 +59,9 @@ Les métadonnées PyPI de ces versions ont été vérifiées au M0. Les dépenda
 - Évaluation réelle dans le conteneur : 7 règles actives, gate PASS sur le workspace complet.
 - DSL invalide dans le conteneur : code `DSL_VALIDATION_FAILED`.
 - Suite complète dans le conteneur : `116 passed` après M3.
-- Taille observée : environ 988 Mo.
+- Taille observée au M3 : environ 988 Mo.
+- M4 ajoute `httpx2` en dépendance runtime et le code d'analyse. Image M4 construite et testée : health `ok`, démonstration mock sur `workspace.dsl` (gate PASS, 0 risque, M3 inchangé) et sur `interventions-non-compliant.dsl` (gate FAIL, 5 risques, 5 recommandations, M3 inchangé). Taille observée : environ 991 Mo.
+- La suite complète n'est pas exécutée dans l'image M4 car elle ne contient ni `tests/` ni les dépendances de développement ; elle est exécutée sur l'hôte avec `uv`.
 
 ## Alternatives étudiées
 

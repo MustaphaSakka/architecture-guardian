@@ -27,6 +27,16 @@ def test_redact_anthropic_api_key() -> None:
     assert redact_sensitive_data("key=sk-ant-abcdefgh12345678") == "key=[REDACTED]"
 
 
+def test_redact_prefixed_environment_secret() -> None:
+    assert (
+        redact_sensitive_data("OPENCODE_API_KEY=opencode-secret-value")
+        == "OPENCODE_API_KEY=[REDACTED]"
+    )
+    assert (
+        redact_sensitive_data("GUARDIAN_AI_TOKEN: another-secret") == "GUARDIAN_AI_TOKEN=[REDACTED]"
+    )
+
+
 def test_filter_redacts_formatted_record() -> None:
     record = logging.LogRecord(
         name="test",

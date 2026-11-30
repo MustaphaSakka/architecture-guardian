@@ -29,6 +29,22 @@ _GUARDIAN_ENV_VARS = (
     "GUARDIAN_STRUCTURIZR_TIMEOUT_SECONDS",
     "GUARDIAN_MAX_DSL_BYTES",
     "GUARDIAN_MAX_EXPORT_JSON_BYTES",
+    "GUARDIAN_AI_ENABLED",
+    "GUARDIAN_AI_PROVIDER",
+    "GUARDIAN_AI_MODEL",
+    "GUARDIAN_AI_BASE_URL",
+    "GUARDIAN_AI_TIMEOUT_SECONDS",
+    "GUARDIAN_AI_MAX_OUTPUT_TOKENS",
+    "GUARDIAN_AI_MAX_INPUT_CHARS",
+    "GUARDIAN_AI_INCLUDE_DESCRIPTIONS",
+    "GUARDIAN_AI_INCLUDE_PROPERTIES",
+    "GUARDIAN_AI_RESPONSE_FORMAT",
+    "GUARDIAN_AI_PROMPT_VERSION",
+    "GUARDIAN_AI_MAX_DESCRIPTION_CHARS",
+    "GUARDIAN_AI_MAX_PROPERTY_VALUE_CHARS",
+    "GUARDIAN_AI_MAX_PROPERTIES_PER_ELEMENT",
+    "OPENCODE_API_KEY",
+    "GUARDIAN_OPENCODE_API_KEY",
 )
 
 
@@ -62,6 +78,21 @@ def test_settings_defaults(
     assert settings.structurizr_timeout_seconds == 60.0
     assert settings.max_dsl_bytes == 1_000_000
     assert settings.max_export_json_bytes == 10_000_000
+    assert settings.ai_enabled is False
+    assert settings.ai_provider == "opencode_go"
+    assert settings.ai_model == "deepseek-v4.1-flash"
+    assert settings.ai_base_url == "https://opencode.ai/zen/go/v1"
+    assert settings.ai_timeout_seconds == 120.0
+    assert settings.ai_max_output_tokens == 8_000
+    assert settings.ai_max_input_chars == 60_000
+    assert settings.ai_include_descriptions is True
+    assert settings.ai_include_properties is True
+    assert settings.ai_response_format == "none"
+    assert settings.ai_prompt_version == "m4-v1"
+    assert settings.ai_max_description_chars == 2_000
+    assert settings.ai_max_property_value_chars == 500
+    assert settings.ai_max_properties_per_element == 50
+    assert settings.opencode_api_key is None
 
 
 def test_environment_variables_override_defaults(
@@ -127,3 +158,87 @@ def test_invalid_structurizr_timeout_is_rejected() -> None:
 def test_invalid_war_sha256_is_rejected() -> None:
     with pytest.raises(ValidationError, match="structurizr_war_sha256"):
         Settings.model_validate({"structurizr_war_sha256": "not-a-sha256"})
+
+
+def test_ai_settings_can_be_overridden(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    _clear_guardian_environment(monkeypatch)
+    monkeypatch.setenv("GUARDIAN_AI_ENABLED", "true")
+    monkeypatch.setenv("GUARDIAN_AI_PROVIDER", "MOCK")
+    monkeypatch.setenv("GUARDIAN_AI_MODEL", "  custom-model  ")
+    monkeypatch.setenv("GUARDIAN_AI_BASE_URL", "https://example.test/v1/")
+    monkeypatch.setenv("GUARDIAN_AI_TIMEOUT_SECONDS", "30")
+    monkeypatch.setenv("GUARDIAN_AI_MAX_OUTPUT_TOKENS", "1234")
+    monkeypatch.setenv("GUARDIAN_AI_MAX_INPUT_CHARS", "4321")
+    monkeypatch.setenv("GUARDIAN_AI_INCLUDE_DESCRIPTIONS", "false")
+    monkeypatch.setenv("GUARDIAN_AI_INCLUDE_PROPERTIES", "false")
+    monkeypatch.setenv("GUARDIAN_AI_RESPONSE_FORMAT", "JSON_OBJECT")
+    monkeypatch.setenv("GUARDIAN_AI_PROMPT_VERSION", "test-v1")
+
+    settings = Settings()
+
+    assert settings.ai_enabled is True
+    assert settings.ai_provider == "mock"
+    assert settings.ai_model == "custom-model"
+    assert settings.ai_base_url == "https://example.test/v1"
+    assert settings.ai_timeout_seconds == 30.0
+    assert settings.ai_max_output_tokens == 1234
+    assert settings.ai_max_input_chars == 4321
+    assert settings.ai_include_descriptions is False
+    assert settings.ai_include_properties is False
+    assert settings.ai_response_format == "json_object"
+    assert settings.ai_prompt_version == "test-v1"
+
+
+def test_opencode_api_key_is_read_from_unprefixed_environment(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    _clear_guardian_environment(monkeypatch)
+    monkeypatch.setenv("OPENCODE_API_KEY", "unprefixed-secret")
+
+    settings = Settings()
+
+    assert settings.opencode_api_key is not None
+    assert settings.opencode_api_key.get_secret_value() == "unprefixed-secret"
+    assert "unprefixed-secret" not in repr(settings)
+
+
+def test_opencode_api_key_prefixed_alias_is_supported(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    _clear_guardian_environment(monkeypatch)
+    monkeypatch.setenv("GUARDIAN_OPENCODE_API_KEY", "prefixed-secret")
+
+    settings = Settings()
+
+    assert settings.opencode_api_key is not None
+    assert settings.opencode_api_key.get_secret_value() == "prefixed-secret"
+
+
+def test_invalid_ai_provider_is_rejected() -> None:
+    with pytest.raises(ValidationError, match="ai_provider"):
+        Settings.model_validate({"ai_provider": "unknown"})
+
+
+def test_invalid_ai_response_format_is_rejected() -> None:
+    with pytest.raises(ValidationError, match="ai_response_format"):
+        Settings.model_validate({"ai_response_format": "json_schema"})
+
+
+def test_invalid_ai_base_url_is_rejected() -> None:
+    with pytest.raises(ValidationError, match="ai_base_url"):
+        Settings.model_validate({"ai_base_url": "opencode.ai/v1"})
+    with pytest.raises(ValidationError, match="ai_base_url"):
+        Settings.model_validate({"ai_base_url": "https://"})
+
+
+def test_blank_ai_model_is_rejected() -> None:
+    with pytest.raises(ValidationError, match="ai_model"):
+        Settings.model_validate({"ai_model": "   "})

@@ -13,6 +13,10 @@ services:
       GUARDIAN_RULES_DIR: /app/rules
       GUARDIAN_STRUCTURIZR_WAR_PATH: /opt/structurizr/structurizr-2026.09.19.war
       GUARDIAN_STRUCTURIZR_TIMEOUT_SECONDS: "120"
+      # AI disabled by default. For a live run, pass OPENCODE_API_KEY at runtime;
+      # never commit the key or bake it into the image.
+      GUARDIAN_AI_ENABLED: "false"
+      GUARDIAN_AI_PROVIDER: opencode_go
     volumes:
       - ./architecture:/app/architecture:ro
       - ./rules:/app/rules:ro

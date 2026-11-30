@@ -13,7 +13,7 @@ Architecture Guardian doit combiner :
 
 - un domaine métier stable (modèle C4, règles, analyses, rapports) ;
 - plusieurs interfaces (REST, MCP, CLI) ;
-- plusieurs adaptateurs techniques (Structurizr, YAML, Anthropic, reporting) ;
+- plusieurs adaptateurs techniques (Structurizr, YAML, OpenCode Go, reporting) ;
 - des tests unitaires sans dépendance externe.
 
 Une architecture centrée sur FastAPI ou sur l'outil Structurizr rendrait le domaine difficile à tester et à faire évoluer. L'objectif est de pouvoir remplacer un adaptateur sans toucher aux règles métier.
@@ -24,7 +24,7 @@ Adopter une architecture hexagonale avec un DDD pragmatique :
 
 - **Domain** : modèle C4, value objects, règles, résultats, analyse, rapport. Dépend uniquement de la bibliothèque standard Python.
 - **Application** : cas d'utilisation, ports (`Protocol`), orchestration, politiques. Dépend du domaine.
-- **Infrastructure** : adaptateurs Structurizr, YAML, Anthropic, reporting, configuration, logging. Implémente les ports.
+- **Infrastructure** : adaptateurs Structurizr, YAML, OpenCode Go, reporting, configuration, logging. Implémente les ports.
 - **Interfaces** : REST, MCP, CLI. Valident les entrées, appellent les cas d'utilisation et mappent les sorties.
 - **Bootstrap** : composition root, seul endroit qui instancie les adaptateurs concrets.
 
@@ -50,7 +50,7 @@ Le domaine utilise des dataclasses, enums et `Protocol`. Pydantic est réservé 
 
 ## Conséquences positives
 
-- Domaine testable sans Structurizr, Anthropic ou FastAPI.
+- Domaine testable sans Structurizr, OpenCode Go ou FastAPI.
 - Interfaces interchangeables et cohérentes.
 - Adaptateurs remplaçables (par exemple pour Architecture Drift).
 - Séparation claire des responsabilités.
@@ -64,7 +64,7 @@ Le domaine utilise des dataclasses, enums et `Protocol`. Pydantic est réservé 
 
 ## Points de vigilance
 
-- Ne jamais importer FastAPI, Structurizr, Anthropic ou MCP dans `domain/`.
+- Ne jamais importer FastAPI, Structurizr, OpenCode Go, SDK IA, client HTTP ou MCP dans `domain/`.
 - Ne jamais appeler un adaptateur concret depuis un cas d'utilisation.
 - Ne pas créer d'abstraction sans besoin réel.
 - Les erreurs d'infrastructure doivent être traduites en erreurs applicatives explicites.
