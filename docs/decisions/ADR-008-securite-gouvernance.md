@@ -77,6 +77,14 @@ Appliquer les règles suivantes dès la conception :
 - HTML auto-échappé.
 - JSON versionné.
 
+### Mise en œuvre au M2
+
+- Le loader résout les chemins dans `workspace_root`, rejette les chemins absolus, la traversée, les extensions non `.dsl` et les symlinks hors racine.
+- Les tailles du DSL et du JSON exporté sont bornées.
+- Le SHA-256 du WAR est vérifié avant exécution.
+- Structurizr est exécuté sans shell, avec timeout, environnement minimal et répertoire temporaire nettoyé.
+- Les erreurs publiques ne contiennent ni commande interne ni chemin sensible.
+
 ## Alternatives étudiées
 
 | Alternative | Raison du rejet |

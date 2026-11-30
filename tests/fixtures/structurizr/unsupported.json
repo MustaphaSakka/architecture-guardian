@@ -1,0 +1,45 @@
+{
+  "name": "Unsupported content",
+  "model": {
+    "people": [
+      {
+        "id": "1",
+        "name": "Person A",
+        "description": "First person",
+        "tags": "Element,Person",
+        "properties": {
+          "architecture.id": "person-a"
+        },
+        "url": "https://example.test/person",
+        "documentation": {
+          "sections": [
+            {
+              "content": "Documentation not mapped"
+            }
+          ]
+        }
+      }
+    ],
+    "softwareSystems": [],
+    "customElements": [
+      {
+        "id": "10",
+        "name": "Custom element"
+      }
+    ]
+  },
+  "views": {
+    "dynamicViews": [
+      {
+        "key": "Dynamic",
+        "name": "Dynamic view"
+      }
+    ],
+    "configuration": {}
+  },
+  "properties": {
+    "structurizr.dsl": "base64-content",
+    "custom.property": "kept"
+  },
+  "unknownTopLevel": true
+}

@@ -1,0 +1,30 @@
+{
+  "name": "Unknown relationship destination",
+  "model": {
+    "people": [
+      {
+        "id": "1",
+        "name": "Person A",
+        "description": "First person",
+        "tags": "Element,Person",
+        "properties": {
+          "architecture.id": "person-a"
+        },
+        "relationships": [
+          {
+            "id": "2",
+            "sourceId": "1",
+            "destinationId": "999",
+            "description": "Broken relation",
+            "tags": "Relationship",
+            "properties": {
+              "architecture.id": "rel-broken"
+            }
+          }
+        ]
+      }
+    ],
+    "softwareSystems": []
+  },
+  "views": {}
+}

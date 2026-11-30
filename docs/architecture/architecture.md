@@ -1,6 +1,6 @@
 # Architecture cible — Architecture Guardian
 
-> **Statut :** architecture cible validée au Milestone 0. Le Milestone 1 implémente le socle technique (configuration, logging, erreurs REST, health) ; le Milestone 2 n'est pas démarré.
+> **Statut :** architecture cible validée au Milestone 0. Le Milestone 1 a livré le socle technique. Le Milestone 2 implémente le chargement Structurizr et le modèle C4 interne ; il est en attente de validation. Le Milestone 3 n'est pas démarré.
 > Les choix marqués « à vérifier » ou « sous réserve » doivent être confirmés aux milestones concernés.
 
 ---
@@ -168,7 +168,9 @@ interfaces ──► application ──► domain
 
 - `ElementId`, `RelationshipId`, `ViewKey` ;
 - `StableElementId` / `StableRelationshipId` : identité de comparaison avec provenance (`EXPLICIT_ID`, `STRUCTURIZR_ID`, `NATURAL_KEY`) ;
-- `ElementType` : `PERSON`, `SOFTWARE_SYSTEM`, `CONTAINER`, `COMPONENT` ;
+- `ElementType` : `PERSON`, `SOFTWARE_SYSTEM`, `CONTAINER`, `COMPONENT`, `DEPLOYMENT_NODE`, `CONTAINER_INSTANCE` ;
+- `ViewType` : `SYSTEM_CONTEXT`, `CONTAINER`, `COMPONENT`, `DEPLOYMENT` ;
+- `Diagnostic` : code stable, sévérité, message, chemin JSON ;
 - `Technology`, `Protocol` ;
 - `Severity` : `INFO`, `LOW`, `MEDIUM`, `HIGH`, `CRITICAL` ;
 - `RuleId`, `RuleStatus` ;
@@ -194,7 +196,7 @@ interfaces ──► application ──► domain
 
 | Port | Responsabilité | Adaptateur MVP |
 |---|---|---|
-| `WorkspaceLoader` | Valider et charger un workspace en modèle interne | `CliWorkspaceLoader` + `JsonWorkspaceMapper` |
+| `ArchitectureLoader` | Valider, exporter et charger un workspace en modèle interne | `StructurizrArchitectureLoader` + `JsonWorkspaceMapper` |
 | `RuleCatalog` | Charger les définitions YAML | `YamlRuleCatalog` |
 | `AIAnalyzer` | Produire une analyse qualitative | `AnthropicAIAnalyzer`, `MockAIAnalyzer` |
 | `ReportWriter` | Écrire le rapport JSON | `JsonReportWriter` |
@@ -208,7 +210,8 @@ interfaces ──► application ──► domain
 - Les adaptateurs sont dans `infrastructure/`.
 - Les erreurs d'infrastructure sont traduites en erreurs applicatives explicites.
 - Aucun type Structurizr, Anthropic ou MCP ne traverse un port.
-- Le `WorkspaceLoader` encapsule totalement Structurizr : le domaine ne sait pas que Structurizr existe.
+- L'`ArchitectureLoader` encapsule totalement Structurizr : le domaine ne sait pas que Structurizr existe.
+- Le use case `LoadArchitecture` dépend uniquement du port `ArchitectureLoader`.
 
 ---
 
@@ -217,17 +220,18 @@ interfaces ──► application ──► domain
 ### 7.1 Validation déterministe
 
 ```text
-Interface
-  → cas d'utilisation ValidateArchitecture
-  → WorkspaceLoader.validate_and_load(source)
+Interface / script
+  → cas d'utilisation LoadArchitecture
+  → ArchitectureLoader.load(source)
+      → résolution sécurisée du chemin .dsl
       → Structurizr validate (subprocess sans shell)
       → Structurizr export -format json
-      → mapping JSON → ArchitectureModel
-  → RuleCatalog.load()
-  → RuleEngine.run(model, rules)
-  → ValidationReport
-  → réponse HTTP / MCP / CLI
+      → JsonWorkspaceMapper.map_json_text(...)
+      → ArchitectureModel + diagnostics
+  → LoadedArchitecture
 ```
+
+Le chargement et le mapping sont opérationnels au M2. L'exécution des règles sera ajoutée au M3.
 
 ### 7.2 Analyse consolidée
 
@@ -271,6 +275,25 @@ ConsolidatedReport
 
 Le JSON est canonique. Le HTML est dérivé et auto-échappé.
 
+### 7.5 Mapping Structurizr → modèle interne
+
+Le JSON officiel Structurizr est traité comme une donnée externe non fiable :
+
+- `model.people` → `PERSON` ;
+- `model.softwareSystems` → `SOFTWARE_SYSTEM` ;
+- `softwareSystems[].containers` → `CONTAINER`, parent = système ;
+- `containers[].components` → `COMPONENT`, parent = container ;
+- `model.deploymentNodes` → `DEPLOYMENT_NODE` ;
+- `deploymentNodes[].containerInstances` → `CONTAINER_INSTANCE`, parent = nœud, `instance_of_id` = container ;
+- relations imbriquées sous les éléments et relations de déploiement → `Relationship` ;
+- `systemContextViews`, `containerViews`, `componentViews`, `deploymentViews` → `View`.
+
+Données conservées : identifiants Structurizr, `architecture.id`, type, nom, description, technologie, tags, propriétés, parent, environnement, nombre d'instances de nœud, `instanceId`, relations source/destination, identifiants de vues.
+
+Diagnostics structurés : `MISSING_ARCHITECTURE_ID`, `MISSING_TECHNOLOGY`, `MISSING_DESCRIPTION`, `UNSUPPORTED_ELEMENT_COLLECTION`, `UNSUPPORTED_VIEW_COLLECTION`, `UNSUPPORTED_FIELD`, `UNMAPPED_DOCUMENTATION`, `UNMAPPED_CONFIGURATION`.
+
+Limites : les collections `customElements` et `softwareSystemInstances` ne sont pas mappées ; la documentation et la configuration Structurizr ne sont pas dupliquées ; les propriétés visuelles des vues (positions, styles, `automaticLayout`, flags de frontières) ne sont pas mappées ; les identifiants Structurizr ne sont pas garantis stables entre exports, d'où la convention `architecture.id`.
+
 ---
 
 ## 8. Sécurité
@@ -312,14 +335,16 @@ Le JSON est canonique. Le HTML est dérivé et auto-échappé.
 
 ### Docker
 
-Prévu au M2, après l'intégration Structurizr. Réutilisé par la CI au M7.
+Implémenté et testé au M2. Réutilisé par la CI au M7.
 
 - Image applicative basée sur `python:3.13-slim`.
-- JRE Temurin 21 ajouté à l'image.
-- War Structurizr épinglé et vérifié.
-- Utilisateur non-root.
+- JRE OpenJDK 21 ajouté à l'image.
+- War Structurizr épinglé et vérifié par SHA-256 au build.
+- Utilisateur non-root `guardian`.
 - Volumes pour `architecture/`, `rules/` et `reports/`.
 - `docker-compose.yml` pour l'exécution locale.
+- Healthcheck Docker sur `GET /health`.
+- Taille observée : environ 987 Mo (WAR et JRE inclus).
 
 ### CI/CD
 
@@ -366,14 +391,14 @@ Une nouvelle interface (par exemple un client web) doit appeler les cas d'utilis
 
 ## 11. Limites et hypothèses
 
-- Le socle M1 ne couvre que la configuration, le logging, la gestion d'erreurs REST et le health check. Aucune fonctionnalité C4, règle, IA, MCP ou CLI n'est encore implémentée.
-- Le MVP consomme le JSON officiel exporté par Structurizr. Les constructions C4 non mappées sont conservées en métadonnées brutes ou signalées, jamais inventées.
+- Le socle M1 couvre la configuration, le logging, la gestion d'erreurs REST et le health check. Le M2 ajoute le chargement Structurizr et le modèle C4 interne. Aucune règle, IA, MCP ou CLI n'est encore implémentée.
+- Le MVP consomme le JSON officiel exporté par Structurizr. Les constructions C4 non mappées sont signalées par diagnostics, jamais inventées.
 - Les règles s'appuient sur des conventions de tags et de propriétés documentées dans la spécification MVP.
 - La comparaison est structurelle et déterministe ; elle ne détecte pas de changement sémantique.
 - La comparaison privilégie les identifiants stables ; sans identifiant, un renommage peut rester ambigu et est exposé dans `possible_renames`.
 - Aucun historique d'analyse n'est persisté.
 - L'analyse IA est qualitative et non exhaustive ; elle ne remplace pas une revue d'architecture humaine.
-- L'exécution réelle de Structurizr, le mapping JSON et la compatibilité Java restent à vérifier au M2.
+- L'exécution réelle de Structurizr, le mapping JSON et la compatibilité Java ont été validés au M2 avec Java 27 local et Java 21 dans Docker.
 - La compatibilité réelle de l'API MCP v2 reste à vérifier au M5.
 - La disponibilité d'un runner GitLab reste à confirmer ; elle ne bloque pas M1-M6.
 

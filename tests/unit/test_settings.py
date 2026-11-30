@@ -9,6 +9,10 @@ import pytest
 from pydantic import ValidationError
 
 from architecture_guardian.infrastructure.config import Settings
+from architecture_guardian.infrastructure.structurizr.version import (
+    STRUCTURIZR_WAR_FILENAME,
+    STRUCTURIZR_WAR_SHA256,
+)
 
 _GUARDIAN_ENV_VARS = (
     "GUARDIAN_APP_NAME",
@@ -17,6 +21,13 @@ _GUARDIAN_ENV_VARS = (
     "GUARDIAN_LOG_LEVEL",
     "GUARDIAN_HOST",
     "GUARDIAN_PORT",
+    "GUARDIAN_WORKSPACE_ROOT",
+    "GUARDIAN_STRUCTURIZR_WAR_PATH",
+    "GUARDIAN_STRUCTURIZR_WAR_SHA256",
+    "GUARDIAN_STRUCTURIZR_JAVA_EXECUTABLE",
+    "GUARDIAN_STRUCTURIZR_TIMEOUT_SECONDS",
+    "GUARDIAN_MAX_DSL_BYTES",
+    "GUARDIAN_MAX_EXPORT_JSON_BYTES",
 )
 
 
@@ -40,6 +51,15 @@ def test_settings_defaults(
     assert settings.log_level == "INFO"
     assert settings.host == "127.0.0.1"
     assert settings.port == 8000
+    assert settings.workspace_root == Path("architecture")
+    assert settings.structurizr_war_path == (
+        Path("tools") / "structurizr" / STRUCTURIZR_WAR_FILENAME
+    )
+    assert settings.structurizr_war_sha256 == STRUCTURIZR_WAR_SHA256
+    assert settings.structurizr_java_executable == "java"
+    assert settings.structurizr_timeout_seconds == 60.0
+    assert settings.max_dsl_bytes == 1_000_000
+    assert settings.max_export_json_bytes == 10_000_000
 
 
 def test_environment_variables_override_defaults(
@@ -95,3 +115,13 @@ def test_invalid_log_level_is_rejected() -> None:
 def test_blank_application_name_is_rejected() -> None:
     with pytest.raises(ValidationError, match="app_name"):
         Settings.model_validate({"app_name": "   "})
+
+
+def test_invalid_structurizr_timeout_is_rejected() -> None:
+    with pytest.raises(ValidationError, match="structurizr_timeout_seconds"):
+        Settings.model_validate({"structurizr_timeout_seconds": 0})
+
+
+def test_invalid_war_sha256_is_rejected() -> None:
+    with pytest.raises(ValidationError, match="structurizr_war_sha256"):
+        Settings.model_validate({"structurizr_war_sha256": "not-a-sha256"})

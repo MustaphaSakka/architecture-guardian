@@ -31,6 +31,10 @@ dist/
 # Reports generated locally
 reports/
 
+# Local tool downloads and scratch exports
+tools/structurizr/
+tools/tmp/
+
 # Editors
 .vscode/
 .idea/

@@ -3,10 +3,16 @@
 from __future__ import annotations
 
 from importlib.metadata import PackageNotFoundError, version
+from pathlib import Path
 from typing import Any, ClassVar, Literal
 
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+from architecture_guardian.infrastructure.structurizr.version import (
+    STRUCTURIZR_WAR_FILENAME,
+    STRUCTURIZR_WAR_SHA256,
+)
 
 Environment = Literal["development", "test", "production"]
 LogLevel = Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"]
@@ -38,6 +44,21 @@ class Settings(BaseSettings):
     log_level: LogLevel = "INFO"
     host: str = Field(default="127.0.0.1", min_length=1)
     port: int = Field(default=8000, ge=1, le=65535)
+
+    workspace_root: Path = Field(default=Path("architecture"))
+    structurizr_war_path: Path = Field(
+        default_factory=lambda: Path("tools") / "structurizr" / STRUCTURIZR_WAR_FILENAME
+    )
+    structurizr_war_sha256: str = Field(
+        default=STRUCTURIZR_WAR_SHA256,
+        min_length=64,
+        max_length=64,
+        pattern=r"^[A-Fa-f0-9]{64}$",
+    )
+    structurizr_java_executable: str = Field(default="java", min_length=1)
+    structurizr_timeout_seconds: float = Field(default=60.0, gt=0)
+    max_dsl_bytes: int = Field(default=1_000_000, gt=0)
+    max_export_json_bytes: int = Field(default=10_000_000, gt=0)
 
     @field_validator("app_name", "host", mode="before")
     @classmethod

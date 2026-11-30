@@ -1,6 +1,6 @@
 # Spécification du MVP — Architecture Guardian
 
-> **Statut :** spécification de cadrage du Milestone 0. Le Milestone 1 implémente uniquement le socle technique et `GET /health` ; les fonctionnalités métier restent à réaliser.
+> **Statut :** spécification de cadrage du Milestone 0. Le Milestone 1 a livré le socle technique. Le Milestone 2 implémente le chargement Structurizr et le modèle C4 interne ; il est en attente de validation. Les règles métier restent à réaliser au M3.
 > Les choix techniques sont marqués selon leur statut : **Validé**, **Validé sous réserve**, **À vérifier**, **En attente de décision**.
 
 ---
@@ -55,7 +55,7 @@ Le MVP doit permettre à un architecte de :
 - Nettoyer les fichiers temporaires.
 - Retourner une erreur structurée si le DSL est invalide.
 
-**Statut :** orientation validée ; exécution et compatibilité à vérifier au M2.
+**Statut :** implémenté et validé au M2 avec le WAR réel et Java 27 local / Java 21 Docker.
 
 ### F2 — Modèle C4 interne
 
@@ -65,6 +65,8 @@ Le MVP doit permettre à un architecte de :
 - Ne pas exposer les types Structurizr au domaine.
 - Ne pas inventer de propriété absente.
 - Signaler les constructions non mappées sans les interpréter.
+
+**Statut :** implémenté au M2 (`ArchitectureModel`, `Element`, `Relationship`, `View`, diagnostics).
 
 ### F3 — Moteur de règles déterministe
 
@@ -521,8 +523,9 @@ Sections obligatoires :
 |---|---|---|---|
 | Langage | Python 3.13 | **Validé** | Version disponible ; installation M1 |
 | Gestion dépendances | `uv` + `uv.lock` | **Validé** | `uv` 0.13.10 disponible |
-| Structurizr | Outil officiel 2026.09.19, validate + export JSON | **À vérifier** | Documentation et URL disponibles ; exécution réelle M2 ; ne pas considérer comme validée avant |
-| Java | Java 21+ ; Java 27 local | **À vérifier** | Test M2 ; repli Temurin 21 |
+| Structurizr | Outil officiel 2026.09.19, validate + export JSON | **Validé** | WAR réel, validate/export/mapping testés au M2 |
+| WAR Structurizr | SHA-256 `AC1A2806…90F1` | **Validé** | Vérifié au téléchargement et au chargement |
+| Java | Java 27 local, Java 21 Docker | **Validé** | Exécution réelle M2 |
 | FastAPI | 0.165.0 | **Validé** | Installé et testé au M1 |
 | Pydantic | 2.14.4 | **Validé** | Installé et testé au M1 |
 | pydantic-settings | 2.16.3 | **Validé** | Installé et testé au M1 |
@@ -533,7 +536,7 @@ Sections obligatoires :
 | Tests | pytest 9.2.0, pytest-asyncio 1.5.0 | **Validé** | Installés et exécutés au M1 |
 | Client de test | httpx2 2.16.2 | **Validé** | Starlette 1.10 déprécie httpx pour son TestClient |
 | Qualité | Ruff 0.17.6, MyPy 2.4.1 | **Validé** | Installés et exécutés au M1 |
-| Docker | Image Python 3.13 + JRE 21 + war | **Reporté au M2** | Daemon arrêté ; non requis par les critères M1 ; réalisée avec le runtime Structurizr |
+| Docker | Image Python 3.13 + JRE 21 + war | **Validé** | Image construite, lancée et testée au M2 (health, chargement DSL, tests) |
 | GitLab CI | Pipeline complète | **En attente** | Runner/registry à confirmer au M7 ; ne bloque pas M1-M6 |
 | Règles YAML enrichies | Métadonnées complètes | **Validé** | Demande explicite |
 | IA opt-in | Désactivée par défaut | **Validé** | Demande explicite |

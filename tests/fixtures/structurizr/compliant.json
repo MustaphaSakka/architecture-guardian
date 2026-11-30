@@ -1,0 +1,350 @@
+{
+  "configuration" : { },
+  "description" : "Exemple conforme minimal",
+  "documentation" : { },
+  "id" : 0,
+  "model" : {
+    "people" : [ {
+      "description" : "Client demandant une intervention",
+      "id" : "1",
+      "name" : "Client",
+      "properties" : {
+        "structurizr.dsl.identifier" : "client",
+        "architecture.id" : "person-client"
+      },
+      "relationships" : [ {
+        "description" : "Consulte ses interventions",
+        "destinationId" : "5",
+        "id" : "11",
+        "properties" : {
+          "protocol" : "HTTPS",
+          "architecture.id" : "rel-client-portal"
+        },
+        "sourceId" : "1",
+        "tags" : "Relationship",
+        "technology" : "HTTPS"
+      }, {
+        "description" : "Consulte ses interventions",
+        "destinationId" : "4",
+        "id" : "12",
+        "linkedRelationshipId" : "11",
+        "sourceId" : "1",
+        "technology" : "HTTPS"
+      } ],
+      "tags" : "Element,Person"
+    }, {
+      "description" : "Planifie les interventions",
+      "id" : "2",
+      "name" : "Agent de planification",
+      "properties" : {
+        "structurizr.dsl.identifier" : "planner",
+        "architecture.id" : "person-planner"
+      },
+      "relationships" : [ {
+        "description" : "Planifie les interventions",
+        "destinationId" : "5",
+        "id" : "13",
+        "properties" : {
+          "protocol" : "HTTPS",
+          "architecture.id" : "rel-planner-portal"
+        },
+        "sourceId" : "2",
+        "tags" : "Relationship",
+        "technology" : "HTTPS"
+      }, {
+        "description" : "Planifie les interventions",
+        "destinationId" : "4",
+        "id" : "14",
+        "linkedRelationshipId" : "13",
+        "sourceId" : "2",
+        "technology" : "HTTPS"
+      } ],
+      "tags" : "Element,Person"
+    }, {
+      "description" : "Réalise les interventions",
+      "id" : "3",
+      "name" : "Technicien terrain",
+      "properties" : {
+        "structurizr.dsl.identifier" : "technician",
+        "architecture.id" : "person-technician"
+      },
+      "relationships" : [ {
+        "description" : "Consulte ses interventions",
+        "destinationId" : "6",
+        "id" : "15",
+        "properties" : {
+          "protocol" : "HTTPS",
+          "architecture.id" : "rel-technician-mobile"
+        },
+        "sourceId" : "3",
+        "tags" : "Relationship",
+        "technology" : "HTTPS"
+      }, {
+        "description" : "Consulte ses interventions",
+        "destinationId" : "4",
+        "id" : "16",
+        "linkedRelationshipId" : "15",
+        "sourceId" : "3",
+        "technology" : "HTTPS"
+      } ],
+      "tags" : "Element,Person"
+    } ],
+    "softwareSystems" : [ {
+      "containers" : [ {
+        "description" : "Interface web de gestion",
+        "documentation" : { },
+        "id" : "5",
+        "name" : "Portail de gestion",
+        "properties" : {
+          "structurizr.dsl.identifier" : "portal",
+          "architecture.id" : "container-portal"
+        },
+        "relationships" : [ {
+          "description" : "Appelle l'API",
+          "destinationId" : "7",
+          "id" : "17",
+          "properties" : {
+            "protocol" : "HTTPS",
+            "architecture.id" : "rel-portal-api"
+          },
+          "sourceId" : "5",
+          "tags" : "Relationship",
+          "technology" : "HTTPS"
+        } ],
+        "tags" : "Element,Container,frontend",
+        "technology" : "Vue.js 3"
+      }, {
+        "description" : "Application des techniciens",
+        "documentation" : { },
+        "id" : "6",
+        "name" : "Application mobile terrain",
+        "properties" : {
+          "structurizr.dsl.identifier" : "mobile",
+          "architecture.id" : "container-mobile"
+        },
+        "relationships" : [ {
+          "description" : "Appelle l'API",
+          "destinationId" : "7",
+          "id" : "18",
+          "properties" : {
+            "protocol" : "HTTPS",
+            "architecture.id" : "rel-mobile-api"
+          },
+          "sourceId" : "6",
+          "tags" : "Relationship",
+          "technology" : "HTTPS"
+        } ],
+        "tags" : "Element,Container,frontend,mobile",
+        "technology" : "Flutter"
+      }, {
+        "description" : "API métier",
+        "documentation" : { },
+        "id" : "7",
+        "name" : "API de gestion des interventions",
+        "properties" : {
+          "structurizr.dsl.identifier" : "api",
+          "architecture.id" : "container-api",
+          "security.authentication" : "OIDC"
+        },
+        "relationships" : [ {
+          "description" : "Lit et écrit les interventions",
+          "destinationId" : "8",
+          "id" : "19",
+          "properties" : {
+            "protocol" : "JDBC",
+            "architecture.id" : "rel-api-database"
+          },
+          "sourceId" : "7",
+          "tags" : "Relationship",
+          "technology" : "JDBC"
+        }, {
+          "description" : "Demande un itinéraire",
+          "destinationId" : "9",
+          "id" : "20",
+          "properties" : {
+            "protocol" : "HTTPS",
+            "architecture.id" : "rel-api-mapping"
+          },
+          "sourceId" : "7",
+          "tags" : "Relationship",
+          "technology" : "HTTPS"
+        }, {
+          "description" : "Publie une notification",
+          "destinationId" : "10",
+          "id" : "21",
+          "properties" : {
+            "protocol" : "AMQP",
+            "architecture.id" : "rel-api-notification"
+          },
+          "sourceId" : "7",
+          "tags" : "Relationship",
+          "technology" : "AMQP"
+        } ],
+        "tags" : "Element,Container,api,backend",
+        "technology" : "Python 3.13 / FastAPI"
+      }, {
+        "description" : "Stockage des interventions",
+        "documentation" : { },
+        "id" : "8",
+        "name" : "Base de données",
+        "properties" : {
+          "structurizr.dsl.identifier" : "database",
+          "architecture.id" : "container-database"
+        },
+        "tags" : "Element,Container,database",
+        "technology" : "PostgreSQL 16"
+      }, {
+        "description" : "Calcul d'itinéraires",
+        "documentation" : { },
+        "id" : "9",
+        "name" : "Service cartographique",
+        "properties" : {
+          "structurizr.dsl.identifier" : "mapping",
+          "architecture.id" : "container-mapping"
+        },
+        "tags" : "Element,Container,service",
+        "technology" : "Node.js"
+      }, {
+        "description" : "Notifications",
+        "documentation" : { },
+        "id" : "10",
+        "name" : "Service de notification",
+        "properties" : {
+          "structurizr.dsl.identifier" : "notification",
+          "architecture.id" : "container-notification"
+        },
+        "tags" : "Element,Container,service",
+        "technology" : "Python"
+      } ],
+      "description" : "Gère les interventions terrain",
+      "documentation" : { },
+      "id" : "4",
+      "name" : "Système de gestion des interventions",
+      "properties" : {
+        "structurizr.dsl.identifier" : "interventions",
+        "architecture.id" : "system-interventions"
+      },
+      "tags" : "Element,Software System"
+    } ]
+  },
+  "name" : "Gestion des Interventions — Conforme",
+  "properties" : {
+    "structurizr.inspection.error" : "3",
+    "structurizr.dsl" : "d29ya3NwYWNlICJHZXN0aW9uIGRlcyBJbnRlcnZlbnRpb25zIOKAlCBDb25mb3JtZSIgIkV4ZW1wbGUgY29uZm9ybWUgbWluaW1hbCIgew0KICAgIG1vZGVsIHsNCiAgICAgICAgY2xpZW50ID0gcGVyc29uICJDbGllbnQiICJDbGllbnQgZGVtYW5kYW50IHVuZSBpbnRlcnZlbnRpb24iIHsNCiAgICAgICAgICAgIHByb3BlcnRpZXMgew0KICAgICAgICAgICAgICAgICJhcmNoaXRlY3R1cmUuaWQiICJwZXJzb24tY2xpZW50Ig0KICAgICAgICAgICAgfQ0KICAgICAgICB9DQoNCiAgICAgICAgcGxhbm5lciA9IHBlcnNvbiAiQWdlbnQgZGUgcGxhbmlmaWNhdGlvbiIgIlBsYW5pZmllIGxlcyBpbnRlcnZlbnRpb25zIiB7DQogICAgICAgICAgICBwcm9wZXJ0aWVzIHsNCiAgICAgICAgICAgICAgICAiYXJjaGl0ZWN0dXJlLmlkIiAicGVyc29uLXBsYW5uZXIiDQogICAgICAgICAgICB9DQogICAgICAgIH0NCg0KICAgICAgICB0ZWNobmljaWFuID0gcGVyc29uICJUZWNobmljaWVuIHRlcnJhaW4iICJSw6lhbGlzZSBsZXMgaW50ZXJ2ZW50aW9ucyIgew0KICAgICAgICAgICAgcHJvcGVydGllcyB7DQogICAgICAgICAgICAgICAgImFyY2hpdGVjdHVyZS5pZCIgInBlcnNvbi10ZWNobmljaWFuIg0KICAgICAgICAgICAgfQ0KICAgICAgICB9DQoNCiAgICAgICAgaW50ZXJ2ZW50aW9ucyA9IHNvZnR3YXJlU3lzdGVtICJTeXN0w6htZSBkZSBnZXN0aW9uIGRlcyBpbnRlcnZlbnRpb25zIiAiR8OocmUgbGVzIGludGVydmVudGlvbnMgdGVycmFpbiIgew0KICAgICAgICAgICAgcHJvcGVydGllcyB7DQogICAgICAgICAgICAgICAgImFyY2hpdGVjdHVyZS5pZCIgInN5c3RlbS1pbnRlcnZlbnRpb25zIg0KICAgICAgICAgICAgfQ0KDQogICAgICAgICAgICBwb3J0YWwgPSBjb250YWluZXIgIlBvcnRhaWwgZGUgZ2VzdGlvbiIgIkludGVyZmFjZSB3ZWIgZGUgZ2VzdGlvbiIgIlZ1ZS5qcyAzIiB7DQogICAgICAgICAgICAgICAgdGFncyAiZnJvbnRlbmQiDQogICAgICAgICAgICAgICAgcHJvcGVydGllcyB7DQogICAgICAgICAgICAgICAgICAgICJhcmNoaXRlY3R1cmUuaWQiICJjb250YWluZXItcG9ydGFsIg0KICAgICAgICAgICAgICAgIH0NCiAgICAgICAgICAgIH0NCg0KICAgICAgICAgICAgbW9iaWxlID0gY29udGFpbmVyICJBcHBsaWNhdGlvbiBtb2JpbGUgdGVycmFpbiIgIkFwcGxpY2F0aW9uIGRlcyB0ZWNobmljaWVucyIgIkZsdXR0ZXIiIHsNCiAgICAgICAgICAgICAgICB0YWdzICJmcm9udGVuZCxtb2JpbGUiDQogICAgICAgICAgICAgICAgcHJvcGVydGllcyB7DQogICAgICAgICAgICAgICAgICAgICJhcmNoaXRlY3R1cmUuaWQiICJjb250YWluZXItbW9iaWxlIg0KICAgICAgICAgICAgICAgIH0NCiAgICAgICAgICAgIH0NCg0KICAgICAgICAgICAgYXBpID0gY29udGFpbmVyICJBUEkgZGUgZ2VzdGlvbiBkZXMgaW50ZXJ2ZW50aW9ucyIgIkFQSSBtw6l0aWVyIiAiUHl0aG9uIDMuMTMgLyBGYXN0QVBJIiB7DQogICAgICAgICAgICAgICAgdGFncyAiYXBpLGJhY2tlbmQiDQogICAgICAgICAgICAgICAgcHJvcGVydGllcyB7DQogICAgICAgICAgICAgICAgICAgICJhcmNoaXRlY3R1cmUuaWQiICJjb250YWluZXItYXBpIg0KICAgICAgICAgICAgICAgICAgICAic2VjdXJpdHkuYXV0aGVudGljYXRpb24iICJPSURDIg0KICAgICAgICAgICAgICAgIH0NCiAgICAgICAgICAgIH0NCg0KICAgICAgICAgICAgZGF0YWJhc2UgPSBjb250YWluZXIgIkJhc2UgZGUgZG9ubsOpZXMiICJTdG9ja2FnZSBkZXMgaW50ZXJ2ZW50aW9ucyIgIlBvc3RncmVTUUwgMTYiIHsNCiAgICAgICAgICAgICAgICB0YWdzICJkYXRhYmFzZSINCiAgICAgICAgICAgICAgICBwcm9wZXJ0aWVzIHsNCiAgICAgICAgICAgICAgICAgICAgImFyY2hpdGVjdHVyZS5pZCIgImNvbnRhaW5lci1kYXRhYmFzZSINCiAgICAgICAgICAgICAgICB9DQogICAgICAgICAgICB9DQoNCiAgICAgICAgICAgIG1hcHBpbmcgPSBjb250YWluZXIgIlNlcnZpY2UgY2FydG9ncmFwaGlxdWUiICJDYWxjdWwgZCdpdGluw6lyYWlyZXMiICJOb2RlLmpzIiB7DQogICAgICAgICAgICAgICAgdGFncyAic2VydmljZSINCiAgICAgICAgICAgICAgICBwcm9wZXJ0aWVzIHsNCiAgICAgICAgICAgICAgICAgICAgImFyY2hpdGVjdHVyZS5pZCIgImNvbnRhaW5lci1tYXBwaW5nIg0KICAgICAgICAgICAgICAgIH0NCiAgICAgICAgICAgIH0NCg0KICAgICAgICAgICAgbm90aWZpY2F0aW9uID0gY29udGFpbmVyICJTZXJ2aWNlIGRlIG5vdGlmaWNhdGlvbiIgIk5vdGlmaWNhdGlvbnMiICJQeXRob24iIHsNCiAgICAgICAgICAgICAgICB0YWdzICJzZXJ2aWNlIg0KICAgICAgICAgICAgICAgIHByb3BlcnRpZXMgew0KICAgICAgICAgICAgICAgICAgICAiYXJjaGl0ZWN0dXJlLmlkIiAiY29udGFpbmVyLW5vdGlmaWNhdGlvbiINCiAgICAgICAgICAgICAgICB9DQogICAgICAgICAgICB9DQogICAgICAgIH0NCg0KICAgICAgICBjbGllbnQgLT4gcG9ydGFsICJDb25zdWx0ZSBzZXMgaW50ZXJ2ZW50aW9ucyIgIkhUVFBTIiB7DQogICAgICAgICAgICBwcm9wZXJ0aWVzIHsNCiAgICAgICAgICAgICAgICAiYXJjaGl0ZWN0dXJlLmlkIiAicmVsLWNsaWVudC1wb3J0YWwiDQogICAgICAgICAgICAgICAgInByb3RvY29sIiAiSFRUUFMiDQogICAgICAgICAgICB9DQogICAgICAgIH0NCg0KICAgICAgICBwbGFubmVyIC0+IHBvcnRhbCAiUGxhbmlmaWUgbGVzIGludGVydmVudGlvbnMiICJIVFRQUyIgew0KICAgICAgICAgICAgcHJvcGVydGllcyB7DQogICAgICAgICAgICAgICAgImFyY2hpdGVjdHVyZS5pZCIgInJlbC1wbGFubmVyLXBvcnRhbCINCiAgICAgICAgICAgICAgICAicHJvdG9jb2wiICJIVFRQUyINCiAgICAgICAgICAgIH0NCiAgICAgICAgfQ0KDQogICAgICAgIHRlY2huaWNpYW4gLT4gbW9iaWxlICJDb25zdWx0ZSBzZXMgaW50ZXJ2ZW50aW9ucyIgIkhUVFBTIiB7DQogICAgICAgICAgICBwcm9wZXJ0aWVzIHsNCiAgICAgICAgICAgICAgICAiYXJjaGl0ZWN0dXJlLmlkIiAicmVsLXRlY2huaWNpYW4tbW9iaWxlIg0KICAgICAgICAgICAgICAgICJwcm90b2NvbCIgIkhUVFBTIg0KICAgICAgICAgICAgfQ0KICAgICAgICB9DQoNCiAgICAgICAgcG9ydGFsIC0+IGFwaSAiQXBwZWxsZSBsJ0FQSSIgIkhUVFBTIiB7DQogICAgICAgICAgICBwcm9wZXJ0aWVzIHsNCiAgICAgICAgICAgICAgICAiYXJjaGl0ZWN0dXJlLmlkIiAicmVsLXBvcnRhbC1hcGkiDQogICAgICAgICAgICAgICAgInByb3RvY29sIiAiSFRUUFMiDQogICAgICAgICAgICB9DQogICAgICAgIH0NCg0KICAgICAgICBtb2JpbGUgLT4gYXBpICJBcHBlbGxlIGwnQVBJIiAiSFRUUFMiIHsNCiAgICAgICAgICAgIHByb3BlcnRpZXMgew0KICAgICAgICAgICAgICAgICJhcmNoaXRlY3R1cmUuaWQiICJyZWwtbW9iaWxlLWFwaSINCiAgICAgICAgICAgICAgICAicHJvdG9jb2wiICJIVFRQUyINCiAgICAgICAgICAgIH0NCiAgICAgICAgfQ0KDQogICAgICAgIGFwaSAtPiBkYXRhYmFzZSAiTGl0IGV0IMOpY3JpdCBsZXMgaW50ZXJ2ZW50aW9ucyIgIkpEQkMiIHsNCiAgICAgICAgICAgIHByb3BlcnRpZXMgew0KICAgICAgICAgICAgICAgICJhcmNoaXRlY3R1cmUuaWQiICJyZWwtYXBpLWRhdGFiYXNlIg0KICAgICAgICAgICAgICAgICJwcm90b2NvbCIgIkpEQkMiDQogICAgICAgICAgICB9DQogICAgICAgIH0NCg0KICAgICAgICBhcGkgLT4gbWFwcGluZyAiRGVtYW5kZSB1biBpdGluw6lyYWlyZSIgIkhUVFBTIiB7DQogICAgICAgICAgICBwcm9wZXJ0aWVzIHsNCiAgICAgICAgICAgICAgICAiYXJjaGl0ZWN0dXJlLmlkIiAicmVsLWFwaS1tYXBwaW5nIg0KICAgICAgICAgICAgICAgICJwcm90b2NvbCIgIkhUVFBTIg0KICAgICAgICAgICAgfQ0KICAgICAgICB9DQoNCiAgICAgICAgYXBpIC0+IG5vdGlmaWNhdGlvbiAiUHVibGllIHVuZSBub3RpZmljYXRpb24iICJBTVFQIiB7DQogICAgICAgICAgICBwcm9wZXJ0aWVzIHsNCiAgICAgICAgICAgICAgICAiYXJjaGl0ZWN0dXJlLmlkIiAicmVsLWFwaS1ub3RpZmljYXRpb24iDQogICAgICAgICAgICAgICAgInByb3RvY29sIiAiQU1RUCINCiAgICAgICAgICAgIH0NCiAgICAgICAgfQ0KICAgIH0NCg0KICAgIHZpZXdzIHsNCiAgICAgICAgc3lzdGVtQ29udGV4dCBpbnRlcnZlbnRpb25zICJTeXN0ZW1Db250ZXh0IiB7DQogICAgICAgICAgICBpbmNsdWRlICoNCiAgICAgICAgICAgIGF1dG9sYXlvdXQNCiAgICAgICAgfQ0KDQogICAgICAgIGNvbnRhaW5lciBpbnRlcnZlbnRpb25zICJDb250YWluZXJzIiB7DQogICAgICAgICAgICBpbmNsdWRlICoNCiAgICAgICAgICAgIGF1dG9sYXlvdXQNCiAgICAgICAgfQ0KICAgIH0NCn0=",
+    "structurizr.inspection.info" : "0",
+    "structurizr.inspection.ignore" : "0",
+    "structurizr.inspection.warning" : "0"
+  },
+  "views" : {
+    "configuration" : {
+      "styles" : { },
+      "terminology" : { }
+    },
+    "containerViews" : [ {
+      "automaticLayout" : {
+        "edgeSeparation" : 50,
+        "nodeSeparation" : 50,
+        "rankDirection" : "LeftRight",
+        "rankSeparation" : 100,
+        "vertices" : true
+      },
+      "elements" : [ {
+        "id" : "1",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "2",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "3",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "5",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "6",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "7",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "8",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "9",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "10",
+        "x" : 0,
+        "y" : 0
+      } ],
+      "externalSoftwareSystemBoundariesVisible" : false,
+      "key" : "Containers",
+      "name" : "Container View: Système de gestion des interventions",
+      "order" : 2,
+      "relationships" : [ {
+        "id" : "11"
+      }, {
+        "id" : "13"
+      }, {
+        "id" : "15"
+      }, {
+        "id" : "17"
+      }, {
+        "id" : "18"
+      }, {
+        "id" : "19"
+      }, {
+        "id" : "20"
+      }, {
+        "id" : "21"
+      } ],
+      "softwareSystemId" : "4"
+    } ],
+    "systemContextViews" : [ {
+      "automaticLayout" : {
+        "edgeSeparation" : 50,
+        "nodeSeparation" : 50,
+        "rankDirection" : "LeftRight",
+        "rankSeparation" : 100,
+        "vertices" : true
+      },
+      "elements" : [ {
+        "id" : "1",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "2",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "3",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "4",
+        "x" : 0,
+        "y" : 0
+      } ],
+      "enterpriseBoundaryVisible" : true,
+      "key" : "SystemContext",
+      "name" : "System Context View: Système de gestion des interventions",
+      "order" : 1,
+      "relationships" : [ {
+        "id" : "12"
+      }, {
+        "id" : "14"
+      }, {
+        "id" : "16"
+      } ],
+      "softwareSystemId" : "4"
+    } ]
+  }
+}

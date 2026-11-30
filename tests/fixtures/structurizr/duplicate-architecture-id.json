@@ -1,0 +1,27 @@
+{
+  "name": "Duplicate architecture id",
+  "model": {
+    "people": [
+      {
+        "id": "1",
+        "name": "Person A",
+        "description": "First person",
+        "tags": "Element,Person",
+        "properties": {
+          "architecture.id": "same-id"
+        }
+      },
+      {
+        "id": "2",
+        "name": "Person B",
+        "description": "Second person",
+        "tags": "Element,Person",
+        "properties": {
+          "architecture.id": "same-id"
+        }
+      }
+    ],
+    "softwareSystems": []
+  },
+  "views": {}
+}

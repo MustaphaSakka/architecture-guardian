@@ -32,6 +32,9 @@ testpaths = ["tests"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 addopts = "-ra"
+markers = [
+    "integration: tests requiring the real Structurizr WAR and Java",
+]
 
 [tool.ruff]
 line-length = 100

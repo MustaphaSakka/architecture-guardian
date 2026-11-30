@@ -1,6 +1,6 @@
 # ADR-007 — Python 3.13, uv et image Docker reproductible
 
-- **Statut :** Accepté — installation Python/uv validée au M1 ; image Docker prévue au M2
+- **Statut :** Accepté — installation Python/uv validée au M1 ; image Docker construite et testée au M2
 - **Date :** 2026-11-29
 - **Portée :** outillage, dépendances, conteneurisation
 - **Décideurs :** équipe Architecture Guardian
@@ -27,7 +27,7 @@ Le poste local ne dispose que de Python 3.10.1, insuffisant pour FastAPI 0.165 (
 - Ruff pour le lint et le format.
 - MyPy en mode strict pour le typage.
 - pytest pour les tests.
-- Image Docker basée sur `python:3.13-slim`, avec JRE Temurin 21 et war Structurizr épinglé — prévue au M2, non construite au M1.
+- Image Docker basée sur `python:3.13-slim`, avec JRE OpenJDK 21 et war Structurizr épinglé — construite et testée au M2.
 - Utilisateur non-root dans l'image.
 - `.env.example` sans secret.
 
@@ -49,7 +49,17 @@ Le poste local ne dispose que de Python 3.10.1, insuffisant pour FastAPI 0.165 (
 | PyYAML | 6.0.4 | ≥ 3.10 |
 | httpx2 | 2.16.2 | ≥ 3.11 |
 
-Les métadonnées PyPI de ces versions ont été vérifiées au M0. Les dépendances du socle M1 (FastAPI, Pydantic, pydantic-settings, Uvicorn, pytest, Ruff, MyPy, httpx2) ont été installées et testées au M1. Anthropic, MCP, Jinja2 et PyYAML restent à installer aux milestones concernés. `httpx2` remplace `httpx` pour le `TestClient` de Starlette 1.10, qui déprécie l'ancien client HTTP.
+Les métadonnées PyPI de ces versions ont été vérifiées au M0. Les dépendances du socle M1/M2 (FastAPI, Pydantic, pydantic-settings, Uvicorn, pytest, Ruff, MyPy, httpx2) ont été installées et testées. Anthropic, MCP, Jinja2 et PyYAML restent à installer aux milestones concernés. `httpx2` remplace `httpx` pour le `TestClient` de Starlette 1.10, qui déprécie l'ancien client HTTP.
+
+### Vérifications Docker au M2
+
+- Image construite avec `python:3.13-slim`, OpenJDK 21 et le WAR vérifié.
+- Exécution non-root : `uid=10001(guardian)`.
+- Healthcheck Docker : `healthy`.
+- Chargement réel dans le conteneur : 22 éléments, 20 relations, 4 vues.
+- DSL invalide dans le conteneur : code `DSL_VALIDATION_FAILED`.
+- Suite complète dans le conteneur : `72 passed`.
+- Taille observée : environ 987 Mo.
 
 ## Alternatives étudiées
 
@@ -76,7 +86,8 @@ Les métadonnées PyPI de ces versions ont été vérifiées au M0. Les dépenda
 - Installation initiale de `uv` et Python 3.13.
 - Image Docker plus lourde à cause du JRE et du war.
 - Nécessité de maintenir `uv.lock`.
-- La compatibilité Java 27 locale reste à tester.
+- Java 27 local est validé ; Java 21 est utilisé dans l'image Docker.
+- Image volumineuse (~987 Mo) à cause du JRE et du WAR.
 
 ## Points de vigilance
 
@@ -84,7 +95,8 @@ Les métadonnées PyPI de ces versions ont été vérifiées au M0. Les dépenda
 - Ne pas committer `.venv/`, `.env` ou des secrets.
 - Épingler la version du war et vérifier son empreinte.
 - Mettre à jour ce document si une version majeure change.
-- Construire et tester l'image au M2 ; Docker Desktop doit être démarré.
+- L'image est construite et testée au M2 ; Docker Desktop doit être démarré pour la reconstruire.
+- Le WAR doit rester lisible par l'utilisateur non-root (permissions `0644`).
 - Vérifier que l'image démarre sans privilèges.
 
 ## Références

@@ -1,6 +1,6 @@
 # Roadmap — Architecture Guardian
 
-> **Statut :** Milestone 0 validé. Milestone 1 implémenté, en attente de validation. Le Milestone 2 n'est pas démarré.
+> **Statut :** Milestones 0 et 1 validés. Milestone 2 implémenté, en attente de validation. Le Milestone 3 n'est pas démarré.
 > Chaque milestone doit être validé avant de passer au suivant. Claude Code ne doit pas anticiper un milestone ultérieur sans demande explicite.
 
 ---
@@ -78,6 +78,8 @@
 
 ### M2 — Intégration Structurizr et modèle C4
 
+**Statut :** implémenté, en attente de validation.
+
 **Objectif :** valider un workspace DSL et le convertir en modèle interne.
 
 **Livrables :**
@@ -98,18 +100,22 @@
 
 **Tests :**
 
-- Mapping sur fixture JSON.
+- Mapping sur fixtures JSON réelles.
 - Test de contrat avec Structurizr réel, marqué `integration` et ignoré si absent.
 - DSL invalide → erreur structurée.
-- Workspace référencé hors allowlist → refus.
+- Workspace référencé hors allowlist, chemin absolu, traversée, extension invalide et taille excessive → refus.
+- Timeout et échec du processus externe.
+- Suite complète exécutée dans l'image Docker avec le WAR réel.
 
 **Critère de sortie :**
 
-- Le modèle C4 interne contient personnes, systèmes, containers, relations et vues.
+- Le WAR est vérifié par SHA-256 et Java 27/21 fonctionne.
+- Le modèle C4 interne contient personnes, systèmes, containers, composants, nœuds de déploiement, instances, relations et vues.
+- Les identifiants Structurizr et `architecture.id` sont conservés.
 - Aucun parser DSL maison.
 - Le domaine ne dépend pas de Structurizr.
-- Les deux workspaces de démonstration se chargent.
-- L'image Docker démarre et répond au health check.
+- Les workspaces de démonstration se chargent ; le DSL invalide est rejeté.
+- L'image Docker démarre, répond au health check et charge un workspace réel.
 
 **Dépendances :** Java compatible ; war téléchargé et vérifié ; Docker Desktop démarré pour l'image applicative.
 
@@ -321,14 +327,14 @@ Ces évolutions ne doivent pas être anticipées par du code ou des dépendances
 
 | Risque | Impact | Mitigation |
 |---|---|---|
-| Java 27 incompatible avec Structurizr | Blocage M2 | Tester tôt ; repli Temurin 21 |
+| Java 27 incompatible avec Structurizr | Blocage M2 | Validé au M2 avec Java 27 ; Java 21 dans Docker |
 | Téléchargement du war volumineux | Build/CI plus lent | Cache, image Docker, épinglage et checksum |
 | API MCP v2 récente | Instabilité M5 | Pin `mcp<3`, tests dédiés, documentation officielle |
 | Hallucinations IA | Rapport trompeur | Schéma Pydantic, grounding, séparation des sources |
 | Prompt injection | Comportement inattendu | Données non fiables, délimiteurs, aucun outil, sortie structurée |
 | Coût IA | Budget | IA opt-in, mock en test, un smoke test contrôlé |
 | Runner GitLab indisponible | M7 non exécutable | Validation locale, pipeline prête à brancher |
-| Docker daemon arrêté | M2 (image) et M7 (CI) bloqués | Démarrer Docker Desktop ; non requis pour M1 |
+| Docker daemon arrêté | M7 (CI) bloqué | Démarrer Docker Desktop ; image M2 déjà construite et testée |
 
 ---
 

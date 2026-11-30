@@ -1,6 +1,6 @@
 # ADR-002 — Structurizr officiel, validation DSL et export JSON
 
-- **Statut :** Accepté — compatibilité d'exécution à vérifier au Milestone 2
+- **Statut :** Accepté — exécution, export et mapping validés au Milestone 2
 - **Date :** 2026-11-29
 - **Portée :** chargement et validation des modèles C4
 - **Décideurs :** équipe Architecture Guardian
@@ -31,22 +31,26 @@ java -jar structurizr.war export -workspace <fichier.dsl> -format json -output <
 
 - Version épinglée : `2026.09.19`.
 - URL épinglée : `https://download.structurizr.com/structurizr-2026.09.19.war`.
-- Prérequis : Java 21+.
+- SHA-256 épinglé : `AC1A2806E246364B88261A542A36CA7F3006EF48E5DE68830AFA8672F58690F1`.
+- Prérequis : Java 21+ ; Java 27 validé localement, Java 21 dans Docker.
 - L'adaptateur `CliWorkspaceLoader` encapsule totalement Structurizr.
 - Le JSON exporté est mappé vers `ArchitectureModel` par `JsonWorkspaceMapper`.
 - Le domaine ne connaît ni Java, ni Structurizr, ni le format JSON externe.
 - Le sous-processus est exécuté sans shell, avec timeout, environnement minimal et nettoyage des fichiers temporaires.
 - Une empreinte SHA-256 du war sera calculée et épinglée au M1/M2.
 
-### Vérifications documentaires réalisées
+### Vérifications réalisées au M2
 
-- La documentation officielle décrit les commandes `validate`, `export` et le format `json`.
 - L'URL du war épinglé répond en HTTP avec une taille de **220 836 070 octets**.
-- Aucun fichier `.sha256` n'est publié à l'URL testée ; l'empreinte devra être calculée localement.
-- Java 27 est installé sur le poste ; la compatibilité d'exécution reste à vérifier.
-- L'image Docker officielle `structurizr/structurizr:2026.09.19` est une alternative de repli.
+- SHA-256 calculé et épinglé : `AC1A2806E246364B88261A542A36CA7F3006EF48E5DE68830AFA8672F58690F1`.
+- Aucun fichier `.sha256` n'est publié à l'URL testée ; l'empreinte est calculée localement et vérifiée par le script d'installation et le loader.
+- `java -jar structurizr-2026.09.19.war version` fonctionne avec Java 27.
+- `validate -workspace architecture/workspace.dsl` retourne 0 sur un DSL valide et 1 sur `examples/invalid.dsl`.
+- `export -workspace ... -format json -output ...` produit un fichier `<nom-du-dsl>.json`.
+- Le JSON produit est mappé : 22 éléments, 20 relations, 4 vues (context, container, component, deployment), 3 nœuds de déploiement et 4 instances de containers.
+- L'image Docker utilise Java 21 et le même WAR vérifié.
 
-**Ce qui n'est pas encore validé :** l'exécution réelle du war, la compatibilité Java 27, le nom et le contenu exact du fichier JSON exporté, et le mapping complet du modèle. Ces points seront testés au M2 et ne doivent pas être présentés comme acquis.
+**Limites validées :** `customElements` et `softwareSystemInstances` ne sont pas mappés ; la documentation et la configuration Structurizr ne sont pas dupliquées ; les identifiants Structurizr ne sont pas garantis stables entre exports.
 
 ## Alternatives étudiées
 
@@ -61,7 +65,7 @@ java -jar structurizr.war export -workspace <fichier.dsl> -format json -output <
 ## Conséquences positives
 
 - Aucun parser DSL à maintenir.
-- Validation et export délégués à l'outil officiel, sous réserve de validation d'exécution au M2.
+- Validation, export et mapping validés avec l'outil officiel au M2.
 - Représentation JSON complète et documentée.
 - Domaine indépendant de Structurizr.
 - Possibilité d'utiliser l'image Docker en CI ou le war en local.
@@ -76,11 +80,11 @@ java -jar structurizr.war export -workspace <fichier.dsl> -format json -output <
 
 ## Points de vigilance
 
-- Tester Java 27 au M2 ; si incompatibilité, installer Temurin 21.
+- Java 27 est validé localement ; Java 21 est utilisé dans l'image Docker.
 - Utiliser exclusivement l'URL épinglée, pas l'alias `structurizr.war` (taille observée différente).
 - Ne jamais passer de contenu utilisateur directement en argument de shell.
 - Borner la taille du DSL et du JSON exporté.
-- Vérifier le nom exact du fichier JSON produit dans le répertoire d'export.
+- Le nom du fichier JSON dépend du nom du DSL ; le loader scanne le répertoire d'export et exige un seul fichier.
 - Documenter les constructions C4 non mappées sans les inventer.
 
 ## Références

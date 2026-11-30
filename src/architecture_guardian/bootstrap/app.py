@@ -7,6 +7,7 @@ import logging
 from fastapi import FastAPI
 
 from architecture_guardian.application.dto import ApplicationInfo
+from architecture_guardian.bootstrap.architecture import create_load_architecture
 from architecture_guardian.infrastructure.config import Settings
 from architecture_guardian.infrastructure.logging import configure_logging
 from architecture_guardian.interfaces.rest import create_rest_app
@@ -30,4 +31,6 @@ def create_application(settings: Settings | None = None) -> FastAPI:
         application_info.version,
         application_info.environment,
     )
-    return create_rest_app(application_info)
+    app = create_rest_app(application_info)
+    app.state.load_architecture = create_load_architecture(resolved_settings)
+    return app

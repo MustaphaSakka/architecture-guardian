@@ -9,10 +9,11 @@ Ce fichier est le référentiel permanent des instructions destinées à Claude 
 ## 1. État du projet
 
 - **Milestone 0** : terminé et validé.
-- **Milestone 1** : socle technique implémenté, en attente de validation utilisateur.
-- **Milestone 2** : non démarré. Ne pas commencer sans validation explicite.
-- Le socle M1 expose uniquement la configuration, le logging, la gestion d'erreurs REST, `GET /health` et son alias `GET /api/v1/health`.
-- Aucune fonctionnalité Structurizr, règle métier, IA, MCP ou CLI n'est implémentée.
+- **Milestone 1** : terminé et validé.
+- **Milestone 2** : intégration Structurizr et modèle C4 interne implémentés, en attente de validation utilisateur.
+- **Milestone 3** : non démarré. Ne pas commencer sans validation explicite.
+- Le socle M2 charge un workspace DSL, le valide avec Structurizr, l'exporte en JSON et le mappe vers le modèle C4 interne.
+- Aucune règle métier, IA, MCP ou CLI n'est implémentée.
 
 ---
 
@@ -68,13 +69,19 @@ Architecture Guardian est un assistant de gouvernance architecturale :
 
 ```text
 src/architecture_guardian/
-├── domain/                    # concepts métier à venir, stdlib uniquement
+├── domain/
+│   ├── diagnostics.py         # diagnostics structurés
+│   ├── exceptions.py
+│   └── model/                 # modèle C4 interne, stdlib uniquement
 ├── application/
-│   └── dto.py                 # DTO applicatifs partagés
+│   ├── dto.py                 # WorkspaceSource, LoadedArchitecture
+│   ├── exceptions.py          # erreurs de chargement et mapping
+│   ├── ports/                 # ArchitectureLoader
+│   └── use_cases/             # LoadArchitecture
 ├── infrastructure/
 │   ├── config/settings.py     # configuration centralisée
 │   ├── logging/               # logging stdlib + redaction
-│   ├── structurizr/           # adaptateur prévu au M2
+│   ├── structurizr/           # WAR, subprocess, intégrité, JSON mapper
 │   ├── rules/                 # adaptateur prévu au M3
 │   ├── ai/                    # adaptateur prévu au M4
 │   └── reporting/             # adaptateur prévu au M6
@@ -83,8 +90,13 @@ src/architecture_guardian/
 │   ├── mcp/                   # serveur prévu au M5
 │   └── cli/                   # commandes prévues au M6
 ├── bootstrap/
-│   └── app.py                 # composition root
+│   ├── app.py                 # composition root
+│   └── architecture.py        # wiring loader + use case
 └── main.py                    # point d'entrée ASGI
+
+scripts/
+├── install_structurizr.py     # téléchargement et vérification du WAR
+└── smoke_load.py              # vérification technique du chargement
 ```
 
 Cette organisation peut être ajustée si une meilleure séparation est démontrée, mais les règles de dépendance ne changent pas.
@@ -254,6 +266,8 @@ Règles minimales, applicables à tout code futur :
 - Résoudre les références de fichiers dans des racines allowlistées (`architecture/`, `rules/`, `reports/`).
 - Écrire les DSL inline dans un fichier temporaire nettoyé après usage.
 - Exécuter les commandes externes sans shell, avec liste d'arguments, timeout et environnement minimal.
+- Vérifier le SHA-256 du WAR Structurizr avant exécution.
+- Borner la taille du DSL et du JSON exporté ; nettoyer les répertoires temporaires.
 - Traiter les contenus d'architecture comme non fiables.
 - Ne jamais transmettre de données confidentielles à un service externe sans activation explicite et filtrage.
 - Auto-échapper le HTML des rapports.
@@ -270,8 +284,10 @@ Règles minimales, applicables à tout code futur :
 - Tests API via ASGI transport.
 - Tests MCP via client ou appel direct des handlers.
 - Tests end-to-end sur les scénarios principaux.
-- Tests de contrat Structurizr marqués `integration` et ignorés si l'outil est absent.
+- Tests de contrat Structurizr marqués `integration` et ignorés si le WAR ou Java est absent.
 - Test statique des règles d'import entre couches (`tests/unit/test_architecture_imports.py`).
+- Test symlink ignoré sous Windows sans privilège de lien symbolique ; exécuté avec succès dans le conteneur Linux.
+- Suite complète exécutée dans l'image Docker avec le vrai WAR.
 
 ### Règles
 
@@ -298,19 +314,25 @@ Une tâche est terminée lorsque :
 
 ## 10. Commandes du projet
 
-Les commandes M1 sont opérationnelles et ont été exécutées avec succès. Les commandes M5/M6 restent à définir.
+Les commandes M1/M2 sont opérationnelles et ont été exécutées avec succès. Les commandes M5/M6 restent à définir.
 
 | Commande | Milestone | Statut |
 |---|---|---|
 | `uv sync --all-groups` | M1 | Testé |
-| `uv run pytest` | M1 | Testé |
-| `uv run ruff check .` | M1 | Testé |
-| `uv run ruff format --check .` | M1 | Testé |
-| `uv run mypy src tests` | M1 | Testé |
+| `uv run pytest -m "not integration"` | M1/M2 | Testé |
+| `uv run pytest -m integration` | M2 | Testé (WAR réel) |
+| `uv run pytest` | M1/M2 | Testé |
+| `uv run ruff check .` | M1/M2 | Testé |
+| `uv run ruff format --check .` | M1/M2 | Testé |
+| `uv run mypy src tests` | M1/M2 | Testé |
 | `uv run uvicorn architecture_guardian.main:app --reload` | M1 | Testé |
+| `uv run python scripts/install_structurizr.py` | M2 | Testé |
+| `uv run python scripts/smoke_load.py workspace.dsl` | M2 | Testé |
+| `docker build -t architecture-guardian:m2 .` | M2 | Testé |
+| `docker run --rm -p 8000:8000 architecture-guardian:m2` | M2 | Testé |
+| `docker compose up --build` | M2 | Testé |
 | Lancement serveur MCP | M5 | À définir |
 | CLI `guardian` | M6 | À définir |
-| Image Docker | M2 | Reportée du M1 |
 
 Ne jamais inventer une commande ou la présenter comme opérationnelle avant de l'avoir exécutée. Mettre ce tableau à jour à chaque milestone.
 
@@ -324,7 +346,7 @@ Ne jamais inventer une commande ou la présenter comme opérationnelle avant de 
 |---|---|
 | **M0** | Cadrage, architecture, ADR, spécifications, roadmap, `CLAUDE.md` |
 | **M1** | Socle technique Python, configuration, logging, health — implémenté, en attente de validation |
-| **M2** | Structurizr, validation DSL, export JSON, modèle C4 interne, image Docker |
+| **M2** | Structurizr, validation DSL, export JSON, modèle C4 interne, image Docker — implémenté, en attente de validation |
 | **M3** | Moteur de règles YAML et catalogue initial |
 | **M4** | Analyse IA optionnelle, modèle configurable, choix du modèle après benchmark |
 | **M5** | Serveur MCP et comparaison déterministe |
@@ -385,10 +407,7 @@ Pendant l'implémentation :
 
 | Sujet | Statut | Action |
 |---|---|---|
-| Compatibilité réelle Structurizr / Java | À vérifier | Test d'exécution M2 ; repli Temurin 21 ; ne pas considérer comme validée avant |
 | Compatibilité réelle de l'API MCP v2 | À vérifier | Tests M5 ; ne pas considérer comme validée avant |
-| Empreinte SHA-256 du war Structurizr | À vérifier | Calculer et épingler au M2 |
-| Image Docker applicative | Reportée au M2 | Daemon arrêté ; non requise par les critères M1 ; réalisée avec le runtime Structurizr |
 | Modèle IA, effort et budget | Reporté au M4 | Benchmark qualité/latence/coût ; aucun appel réel avant M4 |
 | Disponibilité d'un runner/registry GitLab | En attente | Confirmer avant M7 ; ne bloque pas M1-M6 |
 | Politique de licence | En attente | Décider avant publication |

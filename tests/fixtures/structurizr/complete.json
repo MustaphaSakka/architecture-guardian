@@ -1,0 +1,666 @@
+{
+  "configuration" : { },
+  "description" : "Architecture de référence neutre pour Architecture Guardian",
+  "documentation" : { },
+  "id" : 0,
+  "model" : {
+    "deploymentNodes" : [ {
+      "containerInstances" : [ {
+        "containerId" : "7",
+        "environment" : "Production",
+        "id" : "34",
+        "instanceId" : 1,
+        "properties" : {
+          "structurizr.dsl.identifier" : "a3bb204d-abf8-4b62-bece-259095a4ade9"
+        },
+        "relationships" : [ {
+          "description" : "Lit et écrit les interventions",
+          "destinationId" : "36",
+          "id" : "37",
+          "linkedRelationshipId" : "24",
+          "sourceId" : "34",
+          "technology" : "JDBC"
+        }, {
+          "description" : "Demande un itinéraire",
+          "destinationId" : "39",
+          "id" : "40",
+          "linkedRelationshipId" : "25",
+          "sourceId" : "34",
+          "technology" : "HTTPS"
+        }, {
+          "description" : "Publie un événement de notification",
+          "destinationId" : "41",
+          "id" : "42",
+          "linkedRelationshipId" : "26",
+          "sourceId" : "34",
+          "technology" : "AMQP"
+        } ],
+        "tags" : "Container Instance"
+      } ],
+      "description" : "Serveur applicatif",
+      "environment" : "Production",
+      "id" : "33",
+      "instances" : "1",
+      "name" : "Application Server",
+      "properties" : {
+        "structurizr.dsl.identifier" : "75505bf3-a1ec-4a5c-979e-926f75224c18"
+      },
+      "tags" : "Element,Deployment Node",
+      "technology" : "Ubuntu 24.04"
+    }, {
+      "containerInstances" : [ {
+        "containerId" : "11",
+        "environment" : "Production",
+        "id" : "36",
+        "instanceId" : 1,
+        "properties" : {
+          "structurizr.dsl.identifier" : "6ea2264a-9f35-437b-a1d5-2dd6acd49cfd"
+        },
+        "tags" : "Container Instance"
+      } ],
+      "description" : "Serveur de base de données",
+      "environment" : "Production",
+      "id" : "35",
+      "instances" : "1",
+      "name" : "Database Server",
+      "properties" : {
+        "structurizr.dsl.identifier" : "c1861023-acc1-4d6f-9fc0-30363a8be464"
+      },
+      "tags" : "Element,Deployment Node",
+      "technology" : "Ubuntu 24.04"
+    }, {
+      "containerInstances" : [ {
+        "containerId" : "12",
+        "environment" : "Production",
+        "id" : "39",
+        "instanceId" : 1,
+        "properties" : {
+          "structurizr.dsl.identifier" : "468de419-30a1-471f-9b5a-a3aa82546dc8"
+        },
+        "tags" : "Container Instance"
+      }, {
+        "containerId" : "13",
+        "environment" : "Production",
+        "id" : "41",
+        "instanceId" : 1,
+        "properties" : {
+          "structurizr.dsl.identifier" : "c56bc747-d314-45f9-825b-e6ae687ad12f"
+        },
+        "tags" : "Container Instance"
+      } ],
+      "description" : "Serveur des services d'intégration",
+      "environment" : "Production",
+      "id" : "38",
+      "instances" : "1",
+      "name" : "Integration Server",
+      "properties" : {
+        "structurizr.dsl.identifier" : "c7009e8d-c69c-4c4a-808c-38a26e9564c0"
+      },
+      "tags" : "Element,Deployment Node",
+      "technology" : "Ubuntu 24.04"
+    } ],
+    "people" : [ {
+      "description" : "Client demandant une intervention",
+      "id" : "1",
+      "name" : "Client",
+      "properties" : {
+        "structurizr.dsl.identifier" : "client",
+        "architecture.id" : "person-client"
+      },
+      "relationships" : [ {
+        "description" : "Consulte ses interventions",
+        "destinationId" : "5",
+        "id" : "16",
+        "properties" : {
+          "protocol" : "HTTPS",
+          "architecture.id" : "rel-client-portal"
+        },
+        "sourceId" : "1",
+        "tags" : "Relationship",
+        "technology" : "HTTPS"
+      }, {
+        "description" : "Consulte ses interventions",
+        "destinationId" : "4",
+        "id" : "17",
+        "linkedRelationshipId" : "16",
+        "sourceId" : "1",
+        "technology" : "HTTPS"
+      } ],
+      "tags" : "Element,Person"
+    }, {
+      "description" : "Planifie les interventions et les tournées",
+      "id" : "2",
+      "name" : "Agent de planification",
+      "properties" : {
+        "structurizr.dsl.identifier" : "planner",
+        "architecture.id" : "person-planner"
+      },
+      "relationships" : [ {
+        "description" : "Planifie les interventions",
+        "destinationId" : "5",
+        "id" : "18",
+        "properties" : {
+          "protocol" : "HTTPS",
+          "architecture.id" : "rel-planner-portal"
+        },
+        "sourceId" : "2",
+        "tags" : "Relationship",
+        "technology" : "HTTPS"
+      }, {
+        "description" : "Planifie les interventions",
+        "destinationId" : "4",
+        "id" : "19",
+        "linkedRelationshipId" : "18",
+        "sourceId" : "2",
+        "technology" : "HTTPS"
+      } ],
+      "tags" : "Element,Person"
+    }, {
+      "description" : "Réalise les interventions sur le terrain",
+      "id" : "3",
+      "name" : "Technicien terrain",
+      "properties" : {
+        "structurizr.dsl.identifier" : "technician",
+        "architecture.id" : "person-technician"
+      },
+      "relationships" : [ {
+        "description" : "Consulte et clôture ses interventions",
+        "destinationId" : "6",
+        "id" : "20",
+        "properties" : {
+          "protocol" : "HTTPS",
+          "architecture.id" : "rel-technician-mobile"
+        },
+        "sourceId" : "3",
+        "tags" : "Relationship",
+        "technology" : "HTTPS"
+      }, {
+        "description" : "Consulte et clôture ses interventions",
+        "destinationId" : "4",
+        "id" : "21",
+        "linkedRelationshipId" : "20",
+        "sourceId" : "3",
+        "technology" : "HTTPS"
+      } ],
+      "tags" : "Element,Person"
+    } ],
+    "softwareSystems" : [ {
+      "containers" : [ {
+        "description" : "Interface web de planification et de suivi",
+        "documentation" : { },
+        "id" : "5",
+        "name" : "Portail de gestion",
+        "properties" : {
+          "structurizr.dsl.identifier" : "portal",
+          "architecture.id" : "container-portal"
+        },
+        "relationships" : [ {
+          "description" : "Appelle l'API métier",
+          "destinationId" : "7",
+          "id" : "22",
+          "properties" : {
+            "protocol" : "HTTPS",
+            "architecture.id" : "rel-portal-api"
+          },
+          "sourceId" : "5",
+          "tags" : "Relationship",
+          "technology" : "HTTPS"
+        } ],
+        "tags" : "Element,Container,frontend",
+        "technology" : "Vue.js 3"
+      }, {
+        "description" : "Application utilisée par les techniciens",
+        "documentation" : { },
+        "id" : "6",
+        "name" : "Application mobile terrain",
+        "properties" : {
+          "structurizr.dsl.identifier" : "mobile",
+          "architecture.id" : "container-mobile"
+        },
+        "relationships" : [ {
+          "description" : "Appelle l'API métier",
+          "destinationId" : "7",
+          "id" : "23",
+          "properties" : {
+            "protocol" : "HTTPS",
+            "architecture.id" : "rel-mobile-api"
+          },
+          "sourceId" : "6",
+          "tags" : "Relationship",
+          "technology" : "HTTPS"
+        } ],
+        "tags" : "Element,Container,frontend,mobile",
+        "technology" : "Flutter"
+      }, {
+        "components" : [ {
+          "description" : "Cycle de vie et affectation",
+          "documentation" : { },
+          "id" : "8",
+          "name" : "Gestion des interventions",
+          "properties" : {
+            "structurizr.dsl.identifier" : "interventionComponent",
+            "architecture.id" : "component-interventions"
+          },
+          "relationships" : [ {
+            "description" : "Déclenche la planification",
+            "destinationId" : "9",
+            "id" : "31",
+            "properties" : {
+              "protocol" : "IN_PROCESS",
+              "architecture.id" : "rel-component-planning"
+            },
+            "sourceId" : "8",
+            "tags" : "Relationship",
+            "technology" : "In-process"
+          }, {
+            "description" : "Vérifie les autorisations",
+            "destinationId" : "10",
+            "id" : "32",
+            "properties" : {
+              "protocol" : "IN_PROCESS",
+              "architecture.id" : "rel-component-auth"
+            },
+            "sourceId" : "8",
+            "tags" : "Relationship",
+            "technology" : "In-process"
+          } ],
+          "tags" : "Element,Component",
+          "technology" : "Python"
+        }, {
+          "description" : "Calcul et optimisation des tournées",
+          "documentation" : { },
+          "id" : "9",
+          "name" : "Planification",
+          "properties" : {
+            "structurizr.dsl.identifier" : "planningComponent",
+            "architecture.id" : "component-planning"
+          },
+          "tags" : "Element,Component",
+          "technology" : "Python"
+        }, {
+          "description" : "Validation des identités et des droits",
+          "documentation" : { },
+          "id" : "10",
+          "name" : "Authentification",
+          "properties" : {
+            "structurizr.dsl.identifier" : "authComponent",
+            "architecture.id" : "component-auth"
+          },
+          "tags" : "Element,Component",
+          "technology" : "Python"
+        } ],
+        "description" : "API métier et orchestration",
+        "documentation" : { },
+        "id" : "7",
+        "name" : "API de gestion des interventions",
+        "properties" : {
+          "structurizr.dsl.identifier" : "api",
+          "architecture.id" : "container-api",
+          "security.authentication" : "OIDC"
+        },
+        "relationships" : [ {
+          "description" : "Lit et écrit les interventions",
+          "destinationId" : "11",
+          "id" : "24",
+          "properties" : {
+            "protocol" : "JDBC",
+            "architecture.id" : "rel-api-database"
+          },
+          "sourceId" : "7",
+          "tags" : "Relationship",
+          "technology" : "JDBC"
+        }, {
+          "description" : "Demande un itinéraire",
+          "destinationId" : "12",
+          "id" : "25",
+          "properties" : {
+            "protocol" : "HTTPS",
+            "architecture.id" : "rel-api-mapping"
+          },
+          "sourceId" : "7",
+          "tags" : "Relationship",
+          "technology" : "HTTPS"
+        }, {
+          "description" : "Publie un événement de notification",
+          "destinationId" : "13",
+          "id" : "26",
+          "properties" : {
+            "protocol" : "AMQP",
+            "architecture.id" : "rel-api-notification"
+          },
+          "sourceId" : "7",
+          "tags" : "Relationship",
+          "technology" : "AMQP"
+        }, {
+          "description" : "Synchronise les créneaux planifiés",
+          "destinationId" : "14",
+          "id" : "27",
+          "properties" : {
+            "protocol" : "HTTPS",
+            "architecture.id" : "rel-api-planning"
+          },
+          "sourceId" : "7",
+          "tags" : "Relationship",
+          "technology" : "HTTPS"
+        } ],
+        "tags" : "Element,Container,api,backend",
+        "technology" : "Python 3.13 / FastAPI"
+      }, {
+        "description" : "Stockage des interventions et des affectations",
+        "documentation" : { },
+        "id" : "11",
+        "name" : "Base de données",
+        "properties" : {
+          "structurizr.dsl.identifier" : "database",
+          "architecture.id" : "container-database"
+        },
+        "tags" : "Element,Container,database",
+        "technology" : "PostgreSQL 16"
+      }, {
+        "description" : "Calcul d'itinéraires et géocodage",
+        "documentation" : { },
+        "id" : "12",
+        "name" : "Service cartographique",
+        "properties" : {
+          "structurizr.dsl.identifier" : "mapping",
+          "architecture.id" : "container-mapping"
+        },
+        "relationships" : [ {
+          "description" : "Récupère les données cartographiques",
+          "destinationId" : "15",
+          "id" : "29",
+          "properties" : {
+            "protocol" : "HTTPS",
+            "architecture.id" : "rel-mapping-map-provider"
+          },
+          "sourceId" : "12",
+          "tags" : "Relationship",
+          "technology" : "HTTPS"
+        } ],
+        "tags" : "Element,Container,service",
+        "technology" : "Node.js"
+      }, {
+        "description" : "Notifications aux clients et techniciens",
+        "documentation" : { },
+        "id" : "13",
+        "name" : "Service de notification",
+        "properties" : {
+          "structurizr.dsl.identifier" : "notification",
+          "architecture.id" : "container-notification"
+        },
+        "tags" : "Element,Container,service",
+        "technology" : "Python"
+      } ],
+      "description" : "Gère le cycle de vie des interventions terrain",
+      "documentation" : { },
+      "id" : "4",
+      "name" : "Système de gestion des interventions",
+      "properties" : {
+        "structurizr.dsl.identifier" : "interventions",
+        "architecture.id" : "system-interventions"
+      },
+      "relationships" : [ {
+        "description" : "Synchronise les créneaux planifiés",
+        "destinationId" : "14",
+        "id" : "28",
+        "linkedRelationshipId" : "27",
+        "sourceId" : "4",
+        "technology" : "HTTPS"
+      }, {
+        "description" : "Récupère les données cartographiques",
+        "destinationId" : "15",
+        "id" : "30",
+        "linkedRelationshipId" : "29",
+        "sourceId" : "4",
+        "technology" : "HTTPS"
+      } ],
+      "tags" : "Element,Software System"
+    }, {
+      "description" : "Référentiel de planification existant",
+      "documentation" : { },
+      "id" : "14",
+      "name" : "Système de planification externe",
+      "properties" : {
+        "structurizr.dsl.identifier" : "planningSystem",
+        "architecture.id" : "system-planning-external"
+      },
+      "tags" : "Element,Software System,external-system"
+    }, {
+      "description" : "Fournit les données cartographiques",
+      "documentation" : { },
+      "id" : "15",
+      "name" : "Fournisseur cartographique",
+      "properties" : {
+        "structurizr.dsl.identifier" : "mapProvider",
+        "architecture.id" : "system-map-provider"
+      },
+      "tags" : "Element,Software System,external-system"
+    } ]
+  },
+  "name" : "Gestion des Interventions",
+  "properties" : {
+    "structurizr.inspection.error" : "3",
+    "structurizr.dsl" : "d29ya3NwYWNlICJHZXN0aW9uIGRlcyBJbnRlcnZlbnRpb25zIiAiQXJjaGl0ZWN0dXJlIGRlIHLDqWbDqXJlbmNlIG5ldXRyZSBwb3VyIEFyY2hpdGVjdHVyZSBHdWFyZGlhbiIgew0KICAgIG1vZGVsIHsNCiAgICAgICAgY2xpZW50ID0gcGVyc29uICJDbGllbnQiICJDbGllbnQgZGVtYW5kYW50IHVuZSBpbnRlcnZlbnRpb24iIHsNCiAgICAgICAgICAgIHByb3BlcnRpZXMgew0KICAgICAgICAgICAgICAgICJhcmNoaXRlY3R1cmUuaWQiICJwZXJzb24tY2xpZW50Ig0KICAgICAgICAgICAgfQ0KICAgICAgICB9DQoNCiAgICAgICAgcGxhbm5lciA9IHBlcnNvbiAiQWdlbnQgZGUgcGxhbmlmaWNhdGlvbiIgIlBsYW5pZmllIGxlcyBpbnRlcnZlbnRpb25zIGV0IGxlcyB0b3VybsOpZXMiIHsNCiAgICAgICAgICAgIHByb3BlcnRpZXMgew0KICAgICAgICAgICAgICAgICJhcmNoaXRlY3R1cmUuaWQiICJwZXJzb24tcGxhbm5lciINCiAgICAgICAgICAgIH0NCiAgICAgICAgfQ0KDQogICAgICAgIHRlY2huaWNpYW4gPSBwZXJzb24gIlRlY2huaWNpZW4gdGVycmFpbiIgIlLDqWFsaXNlIGxlcyBpbnRlcnZlbnRpb25zIHN1ciBsZSB0ZXJyYWluIiB7DQogICAgICAgICAgICBwcm9wZXJ0aWVzIHsNCiAgICAgICAgICAgICAgICAiYXJjaGl0ZWN0dXJlLmlkIiAicGVyc29uLXRlY2huaWNpYW4iDQogICAgICAgICAgICB9DQogICAgICAgIH0NCg0KICAgICAgICBpbnRlcnZlbnRpb25zID0gc29mdHdhcmVTeXN0ZW0gIlN5c3TDqG1lIGRlIGdlc3Rpb24gZGVzIGludGVydmVudGlvbnMiICJHw6hyZSBsZSBjeWNsZSBkZSB2aWUgZGVzIGludGVydmVudGlvbnMgdGVycmFpbiIgew0KICAgICAgICAgICAgcHJvcGVydGllcyB7DQogICAgICAgICAgICAgICAgImFyY2hpdGVjdHVyZS5pZCIgInN5c3RlbS1pbnRlcnZlbnRpb25zIg0KICAgICAgICAgICAgfQ0KDQogICAgICAgICAgICBwb3J0YWwgPSBjb250YWluZXIgIlBvcnRhaWwgZGUgZ2VzdGlvbiIgIkludGVyZmFjZSB3ZWIgZGUgcGxhbmlmaWNhdGlvbiBldCBkZSBzdWl2aSIgIlZ1ZS5qcyAzIiB7DQogICAgICAgICAgICAgICAgdGFncyAiZnJvbnRlbmQiDQogICAgICAgICAgICAgICAgcHJvcGVydGllcyB7DQogICAgICAgICAgICAgICAgICAgICJhcmNoaXRlY3R1cmUuaWQiICJjb250YWluZXItcG9ydGFsIg0KICAgICAgICAgICAgICAgIH0NCiAgICAgICAgICAgIH0NCg0KICAgICAgICAgICAgbW9iaWxlID0gY29udGFpbmVyICJBcHBsaWNhdGlvbiBtb2JpbGUgdGVycmFpbiIgIkFwcGxpY2F0aW9uIHV0aWxpc8OpZSBwYXIgbGVzIHRlY2huaWNpZW5zIiAiRmx1dHRlciIgew0KICAgICAgICAgICAgICAgIHRhZ3MgImZyb250ZW5kLG1vYmlsZSINCiAgICAgICAgICAgICAgICBwcm9wZXJ0aWVzIHsNCiAgICAgICAgICAgICAgICAgICAgImFyY2hpdGVjdHVyZS5pZCIgImNvbnRhaW5lci1tb2JpbGUiDQogICAgICAgICAgICAgICAgfQ0KICAgICAgICAgICAgfQ0KDQogICAgICAgICAgICBhcGkgPSBjb250YWluZXIgIkFQSSBkZSBnZXN0aW9uIGRlcyBpbnRlcnZlbnRpb25zIiAiQVBJIG3DqXRpZXIgZXQgb3JjaGVzdHJhdGlvbiIgIlB5dGhvbiAzLjEzIC8gRmFzdEFQSSIgew0KICAgICAgICAgICAgICAgIHRhZ3MgImFwaSxiYWNrZW5kIg0KICAgICAgICAgICAgICAgIHByb3BlcnRpZXMgew0KICAgICAgICAgICAgICAgICAgICAiYXJjaGl0ZWN0dXJlLmlkIiAiY29udGFpbmVyLWFwaSINCiAgICAgICAgICAgICAgICAgICAgInNlY3VyaXR5LmF1dGhlbnRpY2F0aW9uIiAiT0lEQyINCiAgICAgICAgICAgICAgICB9DQoNCiAgICAgICAgICAgICAgICBpbnRlcnZlbnRpb25Db21wb25lbnQgPSBjb21wb25lbnQgIkdlc3Rpb24gZGVzIGludGVydmVudGlvbnMiICJDeWNsZSBkZSB2aWUgZXQgYWZmZWN0YXRpb24iICJQeXRob24iIHsNCiAgICAgICAgICAgICAgICAgICAgcHJvcGVydGllcyB7DQogICAgICAgICAgICAgICAgICAgICAgICAiYXJjaGl0ZWN0dXJlLmlkIiAiY29tcG9uZW50LWludGVydmVudGlvbnMiDQogICAgICAgICAgICAgICAgICAgIH0NCiAgICAgICAgICAgICAgICB9DQoNCiAgICAgICAgICAgICAgICBwbGFubmluZ0NvbXBvbmVudCA9IGNvbXBvbmVudCAiUGxhbmlmaWNhdGlvbiIgIkNhbGN1bCBldCBvcHRpbWlzYXRpb24gZGVzIHRvdXJuw6llcyIgIlB5dGhvbiIgew0KICAgICAgICAgICAgICAgICAgICBwcm9wZXJ0aWVzIHsNCiAgICAgICAgICAgICAgICAgICAgICAgICJhcmNoaXRlY3R1cmUuaWQiICJjb21wb25lbnQtcGxhbm5pbmciDQogICAgICAgICAgICAgICAgICAgIH0NCiAgICAgICAgICAgICAgICB9DQoNCiAgICAgICAgICAgICAgICBhdXRoQ29tcG9uZW50ID0gY29tcG9uZW50ICJBdXRoZW50aWZpY2F0aW9uIiAiVmFsaWRhdGlvbiBkZXMgaWRlbnRpdMOpcyBldCBkZXMgZHJvaXRzIiAiUHl0aG9uIiB7DQogICAgICAgICAgICAgICAgICAgIHByb3BlcnRpZXMgew0KICAgICAgICAgICAgICAgICAgICAgICAgImFyY2hpdGVjdHVyZS5pZCIgImNvbXBvbmVudC1hdXRoIg0KICAgICAgICAgICAgICAgICAgICB9DQogICAgICAgICAgICAgICAgfQ0KICAgICAgICAgICAgfQ0KDQogICAgICAgICAgICBkYXRhYmFzZSA9IGNvbnRhaW5lciAiQmFzZSBkZSBkb25uw6llcyIgIlN0b2NrYWdlIGRlcyBpbnRlcnZlbnRpb25zIGV0IGRlcyBhZmZlY3RhdGlvbnMiICJQb3N0Z3JlU1FMIDE2IiB7DQogICAgICAgICAgICAgICAgdGFncyAiZGF0YWJhc2UiDQogICAgICAgICAgICAgICAgcHJvcGVydGllcyB7DQogICAgICAgICAgICAgICAgICAgICJhcmNoaXRlY3R1cmUuaWQiICJjb250YWluZXItZGF0YWJhc2UiDQogICAgICAgICAgICAgICAgfQ0KICAgICAgICAgICAgfQ0KDQogICAgICAgICAgICBtYXBwaW5nID0gY29udGFpbmVyICJTZXJ2aWNlIGNhcnRvZ3JhcGhpcXVlIiAiQ2FsY3VsIGQnaXRpbsOpcmFpcmVzIGV0IGfDqW9jb2RhZ2UiICJOb2RlLmpzIiB7DQogICAgICAgICAgICAgICAgdGFncyAic2VydmljZSINCiAgICAgICAgICAgICAgICBwcm9wZXJ0aWVzIHsNCiAgICAgICAgICAgICAgICAgICAgImFyY2hpdGVjdHVyZS5pZCIgImNvbnRhaW5lci1tYXBwaW5nIg0KICAgICAgICAgICAgICAgIH0NCiAgICAgICAgICAgIH0NCg0KICAgICAgICAgICAgbm90aWZpY2F0aW9uID0gY29udGFpbmVyICJTZXJ2aWNlIGRlIG5vdGlmaWNhdGlvbiIgIk5vdGlmaWNhdGlvbnMgYXV4IGNsaWVudHMgZXQgdGVjaG5pY2llbnMiICJQeXRob24iIHsNCiAgICAgICAgICAgICAgICB0YWdzICJzZXJ2aWNlIg0KICAgICAgICAgICAgICAgIHByb3BlcnRpZXMgew0KICAgICAgICAgICAgICAgICAgICAiYXJjaGl0ZWN0dXJlLmlkIiAiY29udGFpbmVyLW5vdGlmaWNhdGlvbiINCiAgICAgICAgICAgICAgICB9DQogICAgICAgICAgICB9DQogICAgICAgIH0NCg0KICAgICAgICBwbGFubmluZ1N5c3RlbSA9IHNvZnR3YXJlU3lzdGVtICJTeXN0w6htZSBkZSBwbGFuaWZpY2F0aW9uIGV4dGVybmUiICJSw6lmw6lyZW50aWVsIGRlIHBsYW5pZmljYXRpb24gZXhpc3RhbnQiIHsNCiAgICAgICAgICAgIHRhZ3MgImV4dGVybmFsLXN5c3RlbSINCiAgICAgICAgICAgIHByb3BlcnRpZXMgew0KICAgICAgICAgICAgICAgICJhcmNoaXRlY3R1cmUuaWQiICJzeXN0ZW0tcGxhbm5pbmctZXh0ZXJuYWwiDQogICAgICAgICAgICB9DQogICAgICAgIH0NCg0KICAgICAgICBtYXBQcm92aWRlciA9IHNvZnR3YXJlU3lzdGVtICJGb3Vybmlzc2V1ciBjYXJ0b2dyYXBoaXF1ZSIgIkZvdXJuaXQgbGVzIGRvbm7DqWVzIGNhcnRvZ3JhcGhpcXVlcyIgew0KICAgICAgICAgICAgdGFncyAiZXh0ZXJuYWwtc3lzdGVtIg0KICAgICAgICAgICAgcHJvcGVydGllcyB7DQogICAgICAgICAgICAgICAgImFyY2hpdGVjdHVyZS5pZCIgInN5c3RlbS1tYXAtcHJvdmlkZXIiDQogICAgICAgICAgICB9DQogICAgICAgIH0NCg0KICAgICAgICBjbGllbnQgLT4gcG9ydGFsICJDb25zdWx0ZSBzZXMgaW50ZXJ2ZW50aW9ucyIgIkhUVFBTIiB7DQogICAgICAgICAgICBwcm9wZXJ0aWVzIHsNCiAgICAgICAgICAgICAgICAiYXJjaGl0ZWN0dXJlLmlkIiAicmVsLWNsaWVudC1wb3J0YWwiDQogICAgICAgICAgICAgICAgInByb3RvY29sIiAiSFRUUFMiDQogICAgICAgICAgICB9DQogICAgICAgIH0NCg0KICAgICAgICBwbGFubmVyIC0+IHBvcnRhbCAiUGxhbmlmaWUgbGVzIGludGVydmVudGlvbnMiICJIVFRQUyIgew0KICAgICAgICAgICAgcHJvcGVydGllcyB7DQogICAgICAgICAgICAgICAgImFyY2hpdGVjdHVyZS5pZCIgInJlbC1wbGFubmVyLXBvcnRhbCINCiAgICAgICAgICAgICAgICAicHJvdG9jb2wiICJIVFRQUyINCiAgICAgICAgICAgIH0NCiAgICAgICAgfQ0KDQogICAgICAgIHRlY2huaWNpYW4gLT4gbW9iaWxlICJDb25zdWx0ZSBldCBjbMO0dHVyZSBzZXMgaW50ZXJ2ZW50aW9ucyIgIkhUVFBTIiB7DQogICAgICAgICAgICBwcm9wZXJ0aWVzIHsNCiAgICAgICAgICAgICAgICAiYXJjaGl0ZWN0dXJlLmlkIiAicmVsLXRlY2huaWNpYW4tbW9iaWxlIg0KICAgICAgICAgICAgICAgICJwcm90b2NvbCIgIkhUVFBTIg0KICAgICAgICAgICAgfQ0KICAgICAgICB9DQoNCiAgICAgICAgcG9ydGFsIC0+IGFwaSAiQXBwZWxsZSBsJ0FQSSBtw6l0aWVyIiAiSFRUUFMiIHsNCiAgICAgICAgICAgIHByb3BlcnRpZXMgew0KICAgICAgICAgICAgICAgICJhcmNoaXRlY3R1cmUuaWQiICJyZWwtcG9ydGFsLWFwaSINCiAgICAgICAgICAgICAgICAicHJvdG9jb2wiICJIVFRQUyINCiAgICAgICAgICAgIH0NCiAgICAgICAgfQ0KDQogICAgICAgIG1vYmlsZSAtPiBhcGkgIkFwcGVsbGUgbCdBUEkgbcOpdGllciIgIkhUVFBTIiB7DQogICAgICAgICAgICBwcm9wZXJ0aWVzIHsNCiAgICAgICAgICAgICAgICAiYXJjaGl0ZWN0dXJlLmlkIiAicmVsLW1vYmlsZS1hcGkiDQogICAgICAgICAgICAgICAgInByb3RvY29sIiAiSFRUUFMiDQogICAgICAgICAgICB9DQogICAgICAgIH0NCg0KICAgICAgICBhcGkgLT4gZGF0YWJhc2UgIkxpdCBldCDDqWNyaXQgbGVzIGludGVydmVudGlvbnMiICJKREJDIiB7DQogICAgICAgICAgICBwcm9wZXJ0aWVzIHsNCiAgICAgICAgICAgICAgICAiYXJjaGl0ZWN0dXJlLmlkIiAicmVsLWFwaS1kYXRhYmFzZSINCiAgICAgICAgICAgICAgICAicHJvdG9jb2wiICJKREJDIg0KICAgICAgICAgICAgfQ0KICAgICAgICB9DQoNCiAgICAgICAgYXBpIC0+IG1hcHBpbmcgIkRlbWFuZGUgdW4gaXRpbsOpcmFpcmUiICJIVFRQUyIgew0KICAgICAgICAgICAgcHJvcGVydGllcyB7DQogICAgICAgICAgICAgICAgImFyY2hpdGVjdHVyZS5pZCIgInJlbC1hcGktbWFwcGluZyINCiAgICAgICAgICAgICAgICAicHJvdG9jb2wiICJIVFRQUyINCiAgICAgICAgICAgIH0NCiAgICAgICAgfQ0KDQogICAgICAgIGFwaSAtPiBub3RpZmljYXRpb24gIlB1YmxpZSB1biDDqXbDqW5lbWVudCBkZSBub3RpZmljYXRpb24iICJBTVFQIiB7DQogICAgICAgICAgICBwcm9wZXJ0aWVzIHsNCiAgICAgICAgICAgICAgICAiYXJjaGl0ZWN0dXJlLmlkIiAicmVsLWFwaS1ub3RpZmljYXRpb24iDQogICAgICAgICAgICAgICAgInByb3RvY29sIiAiQU1RUCINCiAgICAgICAgICAgIH0NCiAgICAgICAgfQ0KDQogICAgICAgIGFwaSAtPiBwbGFubmluZ1N5c3RlbSAiU3luY2hyb25pc2UgbGVzIGNyw6luZWF1eCBwbGFuaWZpw6lzIiAiSFRUUFMiIHsNCiAgICAgICAgICAgIHByb3BlcnRpZXMgew0KICAgICAgICAgICAgICAgICJhcmNoaXRlY3R1cmUuaWQiICJyZWwtYXBpLXBsYW5uaW5nIg0KICAgICAgICAgICAgICAgICJwcm90b2NvbCIgIkhUVFBTIg0KICAgICAgICAgICAgfQ0KICAgICAgICB9DQoNCiAgICAgICAgbWFwcGluZyAtPiBtYXBQcm92aWRlciAiUsOpY3Vww6hyZSBsZXMgZG9ubsOpZXMgY2FydG9ncmFwaGlxdWVzIiAiSFRUUFMiIHsNCiAgICAgICAgICAgIHByb3BlcnRpZXMgew0KICAgICAgICAgICAgICAgICJhcmNoaXRlY3R1cmUuaWQiICJyZWwtbWFwcGluZy1tYXAtcHJvdmlkZXIiDQogICAgICAgICAgICAgICAgInByb3RvY29sIiAiSFRUUFMiDQogICAgICAgICAgICB9DQogICAgICAgIH0NCg0KICAgICAgICBpbnRlcnZlbnRpb25Db21wb25lbnQgLT4gcGxhbm5pbmdDb21wb25lbnQgIkTDqWNsZW5jaGUgbGEgcGxhbmlmaWNhdGlvbiIgIkluLXByb2Nlc3MiIHsNCiAgICAgICAgICAgIHByb3BlcnRpZXMgew0KICAgICAgICAgICAgICAgICJhcmNoaXRlY3R1cmUuaWQiICJyZWwtY29tcG9uZW50LXBsYW5uaW5nIg0KICAgICAgICAgICAgICAgICJwcm90b2NvbCIgIklOX1BST0NFU1MiDQogICAgICAgICAgICB9DQogICAgICAgIH0NCg0KICAgICAgICBpbnRlcnZlbnRpb25Db21wb25lbnQgLT4gYXV0aENvbXBvbmVudCAiVsOpcmlmaWUgbGVzIGF1dG9yaXNhdGlvbnMiICJJbi1wcm9jZXNzIiB7DQogICAgICAgICAgICBwcm9wZXJ0aWVzIHsNCiAgICAgICAgICAgICAgICAiYXJjaGl0ZWN0dXJlLmlkIiAicmVsLWNvbXBvbmVudC1hdXRoIg0KICAgICAgICAgICAgICAgICJwcm90b2NvbCIgIklOX1BST0NFU1MiDQogICAgICAgICAgICB9DQogICAgICAgIH0NCg0KICAgICAgICBkZXBsb3ltZW50RW52aXJvbm1lbnQgIlByb2R1Y3Rpb24iIHsNCiAgICAgICAgICAgIGRlcGxveW1lbnROb2RlICJBcHBsaWNhdGlvbiBTZXJ2ZXIiICJTZXJ2ZXVyIGFwcGxpY2F0aWYiICJVYnVudHUgMjQuMDQiIHsNCiAgICAgICAgICAgICAgICBjb250YWluZXJJbnN0YW5jZSBhcGkNCiAgICAgICAgICAgIH0NCiAgICAgICAgICAgIGRlcGxveW1lbnROb2RlICJEYXRhYmFzZSBTZXJ2ZXIiICJTZXJ2ZXVyIGRlIGJhc2UgZGUgZG9ubsOpZXMiICJVYnVudHUgMjQuMDQiIHsNCiAgICAgICAgICAgICAgICBjb250YWluZXJJbnN0YW5jZSBkYXRhYmFzZQ0KICAgICAgICAgICAgfQ0KICAgICAgICAgICAgZGVwbG95bWVudE5vZGUgIkludGVncmF0aW9uIFNlcnZlciIgIlNlcnZldXIgZGVzIHNlcnZpY2VzIGQnaW50w6lncmF0aW9uIiAiVWJ1bnR1IDI0LjA0IiB7DQogICAgICAgICAgICAgICAgY29udGFpbmVySW5zdGFuY2UgbWFwcGluZw0KICAgICAgICAgICAgICAgIGNvbnRhaW5lckluc3RhbmNlIG5vdGlmaWNhdGlvbg0KICAgICAgICAgICAgfQ0KICAgICAgICB9DQogICAgfQ0KDQogICAgdmlld3Mgew0KICAgICAgICBzeXN0ZW1Db250ZXh0IGludGVydmVudGlvbnMgIlN5c3RlbUNvbnRleHQiIHsNCiAgICAgICAgICAgIGluY2x1ZGUgKg0KICAgICAgICAgICAgYXV0b2xheW91dA0KICAgICAgICB9DQoNCiAgICAgICAgY29udGFpbmVyIGludGVydmVudGlvbnMgIkNvbnRhaW5lcnMiIHsNCiAgICAgICAgICAgIGluY2x1ZGUgKg0KICAgICAgICAgICAgYXV0b2xheW91dA0KICAgICAgICB9DQoNCiAgICAgICAgY29tcG9uZW50IGFwaSAiQ29tcG9uZW50cyIgew0KICAgICAgICAgICAgaW5jbHVkZSAqDQogICAgICAgICAgICBhdXRvbGF5b3V0DQogICAgICAgIH0NCg0KICAgICAgICBkZXBsb3ltZW50IGludGVydmVudGlvbnMgIlByb2R1Y3Rpb24iICJEZXBsb3ltZW50IiB7DQogICAgICAgICAgICBpbmNsdWRlICoNCiAgICAgICAgICAgIGF1dG9sYXlvdXQNCiAgICAgICAgfQ0KICAgIH0NCn0=",
+    "structurizr.inspection.info" : "0",
+    "structurizr.inspection.ignore" : "0",
+    "structurizr.inspection.warning" : "0"
+  },
+  "views" : {
+    "componentViews" : [ {
+      "automaticLayout" : {
+        "edgeSeparation" : 50,
+        "nodeSeparation" : 50,
+        "rankDirection" : "LeftRight",
+        "rankSeparation" : 100,
+        "vertices" : true
+      },
+      "containerId" : "7",
+      "elements" : [ {
+        "id" : "8",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "9",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "10",
+        "x" : 0,
+        "y" : 0
+      } ],
+      "externalContainerBoundariesVisible" : false,
+      "key" : "Components",
+      "name" : "Component View: Système de gestion des interventions - API de gestion des interventions",
+      "order" : 3,
+      "relationships" : [ {
+        "id" : "31"
+      }, {
+        "id" : "32"
+      } ]
+    } ],
+    "configuration" : {
+      "styles" : { },
+      "terminology" : { }
+    },
+    "containerViews" : [ {
+      "automaticLayout" : {
+        "edgeSeparation" : 50,
+        "nodeSeparation" : 50,
+        "rankDirection" : "LeftRight",
+        "rankSeparation" : 100,
+        "vertices" : true
+      },
+      "elements" : [ {
+        "id" : "1",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "2",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "3",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "5",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "6",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "7",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "11",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "12",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "13",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "14",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "15",
+        "x" : 0,
+        "y" : 0
+      } ],
+      "externalSoftwareSystemBoundariesVisible" : false,
+      "key" : "Containers",
+      "name" : "Container View: Système de gestion des interventions",
+      "order" : 2,
+      "relationships" : [ {
+        "id" : "16"
+      }, {
+        "id" : "18"
+      }, {
+        "id" : "20"
+      }, {
+        "id" : "22"
+      }, {
+        "id" : "23"
+      }, {
+        "id" : "24"
+      }, {
+        "id" : "25"
+      }, {
+        "id" : "26"
+      }, {
+        "id" : "27"
+      }, {
+        "id" : "29"
+      } ],
+      "softwareSystemId" : "4"
+    } ],
+    "deploymentViews" : [ {
+      "automaticLayout" : {
+        "edgeSeparation" : 50,
+        "nodeSeparation" : 50,
+        "rankDirection" : "LeftRight",
+        "rankSeparation" : 100,
+        "vertices" : true
+      },
+      "elements" : [ {
+        "id" : "33",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "34",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "35",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "36",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "38",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "39",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "41",
+        "x" : 0,
+        "y" : 0
+      } ],
+      "environment" : "Production",
+      "key" : "Deployment",
+      "name" : "Deployment View: Système de gestion des interventions - Production",
+      "order" : 4,
+      "relationships" : [ {
+        "id" : "37"
+      }, {
+        "id" : "40"
+      }, {
+        "id" : "42"
+      } ],
+      "softwareSystemId" : "4"
+    } ],
+    "systemContextViews" : [ {
+      "automaticLayout" : {
+        "edgeSeparation" : 50,
+        "nodeSeparation" : 50,
+        "rankDirection" : "LeftRight",
+        "rankSeparation" : 100,
+        "vertices" : true
+      },
+      "elements" : [ {
+        "id" : "1",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "2",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "3",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "4",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "14",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "15",
+        "x" : 0,
+        "y" : 0
+      } ],
+      "enterpriseBoundaryVisible" : true,
+      "key" : "SystemContext",
+      "name" : "System Context View: Système de gestion des interventions",
+      "order" : 1,
+      "relationships" : [ {
+        "id" : "17"
+      }, {
+        "id" : "19"
+      }, {
+        "id" : "21"
+      }, {
+        "id" : "28"
+      }, {
+        "id" : "30"
+      } ],
+      "softwareSystemId" : "4"
+    } ]
+  }
+}

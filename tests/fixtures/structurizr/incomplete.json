@@ -1,0 +1,94 @@
+{
+  "configuration" : { },
+  "description" : "Exemple volontairement incomplet pour les diagnostics",
+  "documentation" : { },
+  "id" : 0,
+  "model" : {
+    "people" : [ {
+      "description" : "Utilise le système",
+      "id" : "1",
+      "name" : "Utilisateur",
+      "properties" : {
+        "structurizr.dsl.identifier" : "user"
+      },
+      "relationships" : [ {
+        "description" : "Utilise",
+        "destinationId" : "2",
+        "id" : "5",
+        "sourceId" : "1",
+        "tags" : "Relationship"
+      } ],
+      "tags" : "Element,Person"
+    } ],
+    "softwareSystems" : [ {
+      "containers" : [ {
+        "description" : "API sans technologie déclarée",
+        "documentation" : { },
+        "id" : "3",
+        "name" : "API",
+        "properties" : {
+          "structurizr.dsl.identifier" : "api"
+        },
+        "relationships" : [ {
+          "description" : "Lit et écrit",
+          "destinationId" : "4",
+          "id" : "6",
+          "sourceId" : "3",
+          "tags" : "Relationship"
+        } ],
+        "tags" : "Element,Container"
+      }, {
+        "description" : "Stockage",
+        "documentation" : { },
+        "id" : "4",
+        "name" : "Base de données",
+        "properties" : {
+          "structurizr.dsl.identifier" : "database"
+        },
+        "tags" : "Element,Container",
+        "technology" : "PostgreSQL"
+      } ],
+      "description" : "Système avec des informations manquantes",
+      "documentation" : { },
+      "id" : "2",
+      "name" : "Système incomplet",
+      "properties" : {
+        "structurizr.dsl.identifier" : "system"
+      },
+      "tags" : "Element,Software System"
+    } ]
+  },
+  "name" : "Gestion des Interventions — Incomplète",
+  "properties" : {
+    "structurizr.inspection.error" : "8",
+    "structurizr.dsl" : "d29ya3NwYWNlICJHZXN0aW9uIGRlcyBJbnRlcnZlbnRpb25zIOKAlCBJbmNvbXBsw6h0ZSIgIkV4ZW1wbGUgdm9sb250YWlyZW1lbnQgaW5jb21wbGV0IHBvdXIgbGVzIGRpYWdub3N0aWNzIiB7DQogICAgbW9kZWwgew0KICAgICAgICB1c2VyID0gcGVyc29uICJVdGlsaXNhdGV1ciIgIlV0aWxpc2UgbGUgc3lzdMOobWUiDQoNCiAgICAgICAgc3lzdGVtID0gc29mdHdhcmVTeXN0ZW0gIlN5c3TDqG1lIGluY29tcGxldCIgIlN5c3TDqG1lIGF2ZWMgZGVzIGluZm9ybWF0aW9ucyBtYW5xdWFudGVzIiB7DQogICAgICAgICAgICBhcGkgPSBjb250YWluZXIgIkFQSSIgIkFQSSBzYW5zIHRlY2hub2xvZ2llIGTDqWNsYXLDqWUiDQogICAgICAgICAgICBkYXRhYmFzZSA9IGNvbnRhaW5lciAiQmFzZSBkZSBkb25uw6llcyIgIlN0b2NrYWdlIiAiUG9zdGdyZVNRTCINCiAgICAgICAgfQ0KDQogICAgICAgIHVzZXIgLT4gc3lzdGVtICJVdGlsaXNlIg0KICAgICAgICBhcGkgLT4gZGF0YWJhc2UgIkxpdCBldCDDqWNyaXQiDQogICAgfQ0KDQogICAgdmlld3Mgew0KICAgICAgICBzeXN0ZW1Db250ZXh0IHN5c3RlbSAiQ29udGV4dCIgew0KICAgICAgICAgICAgaW5jbHVkZSAqDQogICAgICAgIH0NCiAgICB9DQp9",
+    "structurizr.inspection.info" : "0",
+    "structurizr.inspection.ignore" : "0",
+    "structurizr.inspection.warning" : "0"
+  },
+  "views" : {
+    "configuration" : {
+      "styles" : { },
+      "terminology" : { }
+    },
+    "systemContextViews" : [ {
+      "elements" : [ {
+        "id" : "1",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "2",
+        "x" : 0,
+        "y" : 0
+      } ],
+      "enterpriseBoundaryVisible" : true,
+      "key" : "Context",
+      "name" : "System Context View: Système incomplet",
+      "order" : 1,
+      "relationships" : [ {
+        "id" : "5"
+      } ],
+      "softwareSystemId" : "2"
+    } ]
+  }
+}

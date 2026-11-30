@@ -1,0 +1,201 @@
+{
+  "configuration" : { },
+  "description" : "Deployment audit",
+  "documentation" : { },
+  "id" : 0,
+  "model" : {
+    "deploymentNodes" : [ {
+      "containerInstances" : [ {
+        "containerId" : "3",
+        "environment" : "Production",
+        "id" : "8",
+        "instanceId" : 1,
+        "properties" : {
+          "structurizr.dsl.identifier" : "b1224440-0e89-4d28-b4e5-b617a5ac4495"
+        },
+        "relationships" : [ {
+          "description" : "Reads/writes",
+          "destinationId" : "10",
+          "id" : "11",
+          "linkedRelationshipId" : "6",
+          "sourceId" : "8",
+          "technology" : "JDBC"
+        } ],
+        "tags" : "Container Instance"
+      } ],
+      "description" : "App server",
+      "environment" : "Production",
+      "id" : "7",
+      "instances" : "1",
+      "name" : "Application Server",
+      "properties" : {
+        "structurizr.dsl.identifier" : "fb1b146b-0ac1-42c7-aaf7-d5a9cbd033b3"
+      },
+      "tags" : "Element,Deployment Node",
+      "technology" : "Ubuntu"
+    }, {
+      "containerInstances" : [ {
+        "containerId" : "4",
+        "environment" : "Production",
+        "id" : "10",
+        "instanceId" : 1,
+        "properties" : {
+          "structurizr.dsl.identifier" : "699313cc-3e7f-41fc-9406-fe8449918e2a"
+        },
+        "tags" : "Container Instance"
+      } ],
+      "description" : "DB server",
+      "environment" : "Production",
+      "id" : "9",
+      "instances" : "1",
+      "name" : "Database Server",
+      "properties" : {
+        "structurizr.dsl.identifier" : "f4496bc2-57df-4bfd-9705-0103ef74222e"
+      },
+      "tags" : "Element,Deployment Node",
+      "technology" : "Ubuntu"
+    } ],
+    "people" : [ {
+      "description" : "Uses the system",
+      "id" : "1",
+      "name" : "User",
+      "properties" : {
+        "structurizr.dsl.identifier" : "user"
+      },
+      "relationships" : [ {
+        "description" : "Uses",
+        "destinationId" : "2",
+        "id" : "5",
+        "sourceId" : "1",
+        "tags" : "Relationship",
+        "technology" : "HTTPS"
+      } ],
+      "tags" : "Element,Person"
+    } ],
+    "softwareSystems" : [ {
+      "containers" : [ {
+        "description" : "API",
+        "documentation" : { },
+        "id" : "3",
+        "name" : "API",
+        "properties" : {
+          "structurizr.dsl.identifier" : "api"
+        },
+        "relationships" : [ {
+          "description" : "Reads/writes",
+          "destinationId" : "4",
+          "id" : "6",
+          "sourceId" : "3",
+          "tags" : "Relationship",
+          "technology" : "JDBC"
+        } ],
+        "tags" : "Element,Container",
+        "technology" : "Python"
+      }, {
+        "description" : "DB",
+        "documentation" : { },
+        "id" : "4",
+        "name" : "Database",
+        "properties" : {
+          "structurizr.dsl.identifier" : "db"
+        },
+        "tags" : "Element,Container",
+        "technology" : "PostgreSQL"
+      } ],
+      "description" : "The system",
+      "documentation" : { },
+      "id" : "2",
+      "name" : "System",
+      "properties" : {
+        "structurizr.dsl.identifier" : "system"
+      },
+      "tags" : "Element,Software System"
+    } ]
+  },
+  "name" : "Deployment Audit",
+  "properties" : {
+    "structurizr.inspection.error" : "3",
+    "structurizr.dsl" : "d29ya3NwYWNlICJEZXBsb3ltZW50IEF1ZGl0IiAiRGVwbG95bWVudCBhdWRpdCIgew0KICAgIG1vZGVsIHsNCiAgICAgICAgdXNlciA9IHBlcnNvbiAiVXNlciIgIlVzZXMgdGhlIHN5c3RlbSINCiAgICAgICAgc3lzdGVtID0gc29mdHdhcmVTeXN0ZW0gIlN5c3RlbSIgIlRoZSBzeXN0ZW0iIHsNCiAgICAgICAgICAgIGFwaSA9IGNvbnRhaW5lciAiQVBJIiAiQVBJIiAiUHl0aG9uIg0KICAgICAgICAgICAgZGIgPSBjb250YWluZXIgIkRhdGFiYXNlIiAiREIiICJQb3N0Z3JlU1FMIg0KICAgICAgICB9DQogICAgICAgIHVzZXIgLT4gc3lzdGVtICJVc2VzIiAiSFRUUFMiDQogICAgICAgIGFwaSAtPiBkYiAiUmVhZHMvd3JpdGVzIiAiSkRCQyINCg0KICAgICAgICBkZXBsb3ltZW50RW52aXJvbm1lbnQgIlByb2R1Y3Rpb24iIHsNCiAgICAgICAgICAgIGRlcGxveW1lbnROb2RlICJBcHBsaWNhdGlvbiBTZXJ2ZXIiICJBcHAgc2VydmVyIiAiVWJ1bnR1IiB7DQogICAgICAgICAgICAgICAgY29udGFpbmVySW5zdGFuY2UgYXBpDQogICAgICAgICAgICB9DQogICAgICAgICAgICBkZXBsb3ltZW50Tm9kZSAiRGF0YWJhc2UgU2VydmVyIiAiREIgc2VydmVyIiAiVWJ1bnR1IiB7DQogICAgICAgICAgICAgICAgY29udGFpbmVySW5zdGFuY2UgZGINCiAgICAgICAgICAgIH0NCiAgICAgICAgfQ0KICAgIH0NCg0KICAgIHZpZXdzIHsNCiAgICAgICAgc3lzdGVtQ29udGV4dCBzeXN0ZW0gIkNvbnRleHQiIHsNCiAgICAgICAgICAgIGluY2x1ZGUgKg0KICAgICAgICB9DQogICAgICAgIGNvbnRhaW5lciBzeXN0ZW0gIkNvbnRhaW5lcnMiIHsNCiAgICAgICAgICAgIGluY2x1ZGUgKg0KICAgICAgICB9DQogICAgICAgIGRlcGxveW1lbnQgc3lzdGVtICJQcm9kdWN0aW9uIiAiRGVwbG95bWVudCIgew0KICAgICAgICAgICAgaW5jbHVkZSAqDQogICAgICAgICAgICBhdXRvbGF5b3V0DQogICAgICAgIH0NCiAgICB9DQp9",
+    "structurizr.inspection.info" : "0",
+    "structurizr.inspection.ignore" : "0",
+    "structurizr.inspection.warning" : "0"
+  },
+  "views" : {
+    "configuration" : {
+      "styles" : { },
+      "terminology" : { }
+    },
+    "containerViews" : [ {
+      "elements" : [ {
+        "id" : "3",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "4",
+        "x" : 0,
+        "y" : 0
+      } ],
+      "externalSoftwareSystemBoundariesVisible" : false,
+      "key" : "Containers",
+      "name" : "Container View: System",
+      "order" : 2,
+      "relationships" : [ {
+        "id" : "6"
+      } ],
+      "softwareSystemId" : "2"
+    } ],
+    "deploymentViews" : [ {
+      "automaticLayout" : {
+        "edgeSeparation" : 50,
+        "nodeSeparation" : 50,
+        "rankDirection" : "LeftRight",
+        "rankSeparation" : 100,
+        "vertices" : true
+      },
+      "elements" : [ {
+        "id" : "7",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "8",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "9",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "10",
+        "x" : 0,
+        "y" : 0
+      } ],
+      "environment" : "Production",
+      "key" : "Deployment",
+      "name" : "Deployment View: System - Production",
+      "order" : 3,
+      "relationships" : [ {
+        "id" : "11"
+      } ],
+      "softwareSystemId" : "2"
+    } ],
+    "systemContextViews" : [ {
+      "elements" : [ {
+        "id" : "1",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "2",
+        "x" : 0,
+        "y" : 0
+      } ],
+      "enterpriseBoundaryVisible" : true,
+      "key" : "Context",
+      "name" : "System Context View: System",
+      "order" : 1,
+      "relationships" : [ {
+        "id" : "5"
+      } ],
+      "softwareSystemId" : "2"
+    } ]
+  }
+}
