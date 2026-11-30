@@ -68,8 +68,8 @@ class Settings(BaseSettings):
     ai_provider: AiProvider = "opencode_go"
     ai_model: str = Field(default="deepseek-v4.1-flash", min_length=1)
     ai_base_url: str = Field(default="https://opencode.ai/zen/go/v1", min_length=1)
-    ai_timeout_seconds: float = Field(default=120.0, gt=0)
-    ai_max_output_tokens: int = Field(default=8_000, gt=0)
+    ai_timeout_seconds: float = Field(default=300.0, gt=0)
+    ai_max_output_tokens: int = Field(default=16_000, gt=0)
     ai_max_input_chars: int = Field(default=60_000, gt=0)
     ai_include_descriptions: bool = True
     ai_include_properties: bool = True

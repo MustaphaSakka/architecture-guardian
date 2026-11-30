@@ -229,61 +229,79 @@ class OpenCodeGoArchitectureAnalysisProvider:
         if len(response.body) > self._config.max_response_bytes:
             return self._invalid_response(
                 "La reponse du fournisseur IA depasse la taille autorisee.",
-                duration_ms,
+                self._metadata(duration_ms),
             )
         try:
             data = json.loads(response.body)
         except json.JSONDecodeError:
             return self._invalid_response(
                 "La reponse du fournisseur IA n'est pas un JSON valide.",
-                duration_ms,
+                self._metadata(duration_ms),
             )
         if not isinstance(data, dict):
             return self._invalid_response(
                 "La reponse du fournisseur IA n'est pas un objet JSON.",
-                duration_ms,
+                self._metadata(duration_ms),
             )
+
+        usage = data.get("usage")
         if "error" in data:
             return self._invalid_response(
                 "Le fournisseur IA a retourne une erreur dans sa reponse.",
-                duration_ms,
+                self._metadata(duration_ms, usage=usage),
             )
 
         choices = data.get("choices")
         if not isinstance(choices, list) or not choices:
             return self._invalid_response(
                 "La reponse du fournisseur IA ne contient aucun choix.",
-                duration_ms,
+                self._metadata(duration_ms, usage=usage),
             )
         choice = choices[0]
         if not isinstance(choice, dict):
             return self._invalid_response(
                 "La reponse du fournisseur IA est structurellement invalide.",
-                duration_ms,
+                self._metadata(duration_ms, usage=usage),
             )
-        finish_reason = choice.get("finish_reason")
+
+        finish_reason_value = choice.get("finish_reason")
+        finish_reason = (
+            finish_reason_value
+            if isinstance(finish_reason_value, str) and finish_reason_value.strip()
+            else None
+        )
+        message = choice.get("message")
+        content = message.get("content") if isinstance(message, dict) else None
+        reasoning_content = message.get("reasoning_content") if isinstance(message, dict) else None
+        metadata = self._metadata(
+            duration_ms,
+            usage=usage,
+            finish_reason=finish_reason,
+            content_characters=len(content) if isinstance(content, str) else None,
+            reasoning_characters=(
+                len(reasoning_content) if isinstance(reasoning_content, str) else None
+            ),
+        )
+
         if finish_reason in {"content_filter", "refusal"}:
-            return self._refused_report(duration_ms)
+            return self._refused_report(metadata)
         if finish_reason == "length":
             return self._invalid_response(
                 "La reponse du fournisseur IA a ete tronquee par la limite de tokens.",
-                duration_ms,
+                metadata,
             )
-
-        message = choice.get("message")
         if not isinstance(message, dict):
             return self._invalid_response(
                 "La reponse du fournisseur IA ne contient aucun message.",
-                duration_ms,
+                metadata,
             )
         refusal = message.get("refusal")
         if isinstance(refusal, str) and refusal.strip():
-            return self._refused_report(duration_ms)
-        content = message.get("content")
+            return self._refused_report(metadata)
         if not isinstance(content, str) or not content.strip():
             return self._invalid_response(
                 "La reponse du fournisseur IA ne contient aucun contenu exploitable.",
-                duration_ms,
+                metadata,
             )
 
         try:
@@ -292,17 +310,16 @@ class OpenCodeGoArchitectureAnalysisProvider:
             logger.warning("OpenCode Go response validation failed: %s", type(exc).__name__)
             return self._invalid_response(
                 "La reponse du fournisseur IA ne respecte pas le schema attendu.",
-                duration_ms,
+                metadata,
             )
 
-        metadata = self._metadata(duration_ms, usage=data.get("usage"))
         try:
             return self._to_report(parsed, metadata)
         except DomainValidationError as exc:
             logger.warning("OpenCode Go response failed domain validation: %s", type(exc).__name__)
             return self._invalid_response(
                 "La reponse du fournisseur IA contient des references ou des champs invalides.",
-                duration_ms,
+                metadata,
             )
 
     @staticmethod
@@ -414,19 +431,24 @@ class OpenCodeGoArchitectureAnalysisProvider:
         duration_ms: int,
         *,
         usage: object = None,
+        finish_reason: str | None = None,
+        content_characters: int | None = None,
+        reasoning_characters: int | None = None,
     ) -> AnalysisMetadata:
-        input_tokens = self._token(usage, "prompt_tokens")
-        output_tokens = self._token(usage, "completion_tokens")
-        total_tokens = self._token(usage, "total_tokens")
         return AnalysisMetadata(
             provider=_PROVIDER_NAME,
             model=self._config.model,
             prompt_version=self._config.prompt_version,
             response_format=self._config.response_format,
             duration_ms=duration_ms,
-            input_tokens=input_tokens,
-            output_tokens=output_tokens,
-            total_tokens=total_tokens,
+            input_tokens=self._token(usage, "prompt_tokens"),
+            output_tokens=self._token(usage, "completion_tokens"),
+            total_tokens=self._token(usage, "total_tokens"),
+            reasoning_tokens=self._reasoning_tokens(usage),
+            finish_reason=finish_reason,
+            content_characters=content_characters,
+            reasoning_characters=reasoning_characters,
+            max_output_tokens=self._config.max_output_tokens,
         )
 
     @staticmethod
@@ -438,18 +460,33 @@ class OpenCodeGoArchitectureAnalysisProvider:
             return None
         return value
 
-    def _invalid_response(self, message: str, duration_ms: int) -> ArchitectureAnalysisReport:
+    @classmethod
+    def _reasoning_tokens(cls, usage: object) -> int | None:
+        if not isinstance(usage, dict):
+            return None
+        details = usage.get("completion_tokens_details")
+        if isinstance(details, dict):
+            value = details.get("reasoning_tokens")
+            if isinstance(value, int) and not isinstance(value, bool) and value >= 0:
+                return value
+        return cls._token(usage, "reasoning_tokens")
+
+    def _invalid_response(
+        self,
+        message: str,
+        metadata: AnalysisMetadata,
+    ) -> ArchitectureAnalysisReport:
         return self._error_report(
             AnalysisErrorCode.AI_INVALID_RESPONSE,
             message,
-            self._metadata(duration_ms),
+            metadata,
         )
 
-    def _refused_report(self, duration_ms: int) -> ArchitectureAnalysisReport:
+    def _refused_report(self, metadata: AnalysisMetadata) -> ArchitectureAnalysisReport:
         return self._error_report(
             AnalysisErrorCode.AI_REFUSED,
             "Le fournisseur IA a refuse d'analyser cette architecture.",
-            self._metadata(duration_ms),
+            metadata,
         )
 
     @staticmethod

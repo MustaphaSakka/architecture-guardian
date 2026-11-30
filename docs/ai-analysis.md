@@ -53,7 +53,24 @@ Métadonnées vérifiées le 2026-11-30 :
 - champ de raisonnement : `reasoning_content` ;
 - sortie structurée déclarée : `structured_output: true`.
 
-Le MVP n'envoie aucun paramètre de raisonnement et ignore `reasoning_content`. Seul `choices[0].message.content` est lu.
+Le MVP n'envoie aucun paramètre de raisonnement et ignore `reasoning_content` pour l'analyse. Seul `choices[0].message.content` est lu.
+
+### Budget de sortie et troncature
+
+La requête utilise `max_tokens`, accepté par l'API compatible OpenAI. Le modèle supporte jusqu'à `384 000` tokens de sortie, mais le budget par défaut est volontairement plus bas pour maîtriser latence et coût :
+
+- `GUARDIAN_AI_MAX_OUTPUT_TOKENS=16000` par défaut ;
+- `GUARDIAN_AI_TIMEOUT_SECONDS=300` par défaut, cohérent avec un raisonnement long ;
+- surcharge possible par configuration, sans dépasser la limite du modèle.
+
+Les tokens de raisonnement peuvent consommer le budget de complétion. Un `finish_reason=length` signifie que la réponse est potentiellement incomplète : elle n'est jamais parsée partiellement et produit `AI_INVALID_RESPONSE`. Aucun retry n'est effectué.
+
+En cas d'échec, les métadonnées conservent les diagnostics sûrs disponibles :
+
+- `finish_reason` ;
+- `input_tokens`, `output_tokens`, `total_tokens` ;
+- `reasoning_tokens` si le fournisseur l'expose ;
+- `content_characters` et `reasoning_characters`, sans exposer les textes.
 
 ---
 
@@ -77,8 +94,8 @@ GUARDIAN_AI_ENABLED=false
 GUARDIAN_AI_PROVIDER=opencode_go
 GUARDIAN_AI_MODEL=deepseek-v4.1-flash
 GUARDIAN_AI_BASE_URL=https://opencode.ai/zen/go/v1
-GUARDIAN_AI_TIMEOUT_SECONDS=120
-GUARDIAN_AI_MAX_OUTPUT_TOKENS=8000
+GUARDIAN_AI_TIMEOUT_SECONDS=300
+GUARDIAN_AI_MAX_OUTPUT_TOKENS=16000
 GUARDIAN_AI_MAX_INPUT_CHARS=60000
 GUARDIAN_AI_INCLUDE_DESCRIPTIONS=true
 GUARDIAN_AI_INCLUDE_PROPERTIES=true
@@ -149,7 +166,7 @@ Le rapport M4 est séparé du rapport M3. Le script de démonstration vérifie e
 - `missing_information` : informations absentes et impact ;
 - `grounding_warnings` ;
 - `context_warnings` ;
-- `metadata` : fournisseur, modèle, version de prompt, format de réponse, durée, tokens, `context_characters`, omissions ;
+- `metadata` : fournisseur, modèle, version de prompt, format de réponse, durée, tokens (dont `reasoning_tokens`), budget `max_output_tokens`, `finish_reason`, longueurs de contenu/raisonnement, `context_characters`, omissions ;
 - `error_code` / `error_message` pour les statuts non complétés.
 
 Sources autorisées :
@@ -273,7 +290,7 @@ Un avertissement `ASSESSMENT_CONTRADICTS_M3` est ajouté si l'évaluation global
 | `AI_AUTHENTICATION_FAILED` | `FAILED` | HTTP 401/403 |
 | `AI_RATE_LIMITED` | `FAILED` | HTTP 429, sans retry |
 | `AI_PROVIDER_UNAVAILABLE` | `FAILED` | HTTP 5xx, 404/405 ou réseau |
-| `AI_INVALID_RESPONSE` | `FAILED` | JSON, schéma ou contenu invalide |
+| `AI_INVALID_RESPONSE` | `FAILED` | JSON, schéma ou contenu invalide ; inclut `finish_reason=length` |
 | `AI_REFUSED` | `REFUSED` | Refus explicite du fournisseur |
 | `AI_UNEXPECTED_ERROR` | `FAILED` | Erreur inattendue isolée |
 
@@ -342,13 +359,14 @@ Tests hors réseau :
 - isolation des erreurs M4 ;
 - mode désactivé et mode mock ;
 - préservation du rapport M3 et du gate ;
-- mesure exacte de `context_characters` et propagation provider / use case.
+- mesure exacte de `context_characters` et propagation provider / use case ;
+- diagnostics de troncature : `finish_reason=length`, usage, `reasoning_tokens`, longueurs de contenu et de raisonnement.
 
 Commandes exécutées au 2026-11-30 :
 
 ```text
-uv run pytest -m "not integration"   → 171 passed, 1 skipped
-uv run pytest                        → 181 passed, 2 skipped
+uv run pytest -m "not integration"   → 174 passed, 1 skipped
+uv run pytest                        → 184 passed, 2 skipped
 uv run ruff check .                  → All checks passed
 uv run ruff format --check .         → 150 files already formatted
 uv run mypy src tests                → Success: no issues found in 126 source files

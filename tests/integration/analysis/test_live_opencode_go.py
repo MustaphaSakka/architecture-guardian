@@ -51,9 +51,20 @@ async def test_live_opencode_go_analysis() -> None:
 
     report = await provider.analyze(request)
 
-    assert report.status is AnalysisStatus.COMPLETED, report.error_message
+    diagnostics = (
+        f"max_output_tokens={report.metadata.max_output_tokens}, "
+        f"finish_reason={report.metadata.finish_reason}, "
+        f"input_tokens={report.metadata.input_tokens}, "
+        f"output_tokens={report.metadata.output_tokens}, "
+        f"total_tokens={report.metadata.total_tokens}, "
+        f"reasoning_tokens={report.metadata.reasoning_tokens}, "
+        f"content_characters={report.metadata.content_characters}, "
+        f"reasoning_characters={report.metadata.reasoning_characters}"
+    )
+    assert report.status is AnalysisStatus.COMPLETED, f"{report.error_message} ({diagnostics})"
     assert report.summary.strip()
     assert report.metadata.provider == "opencode_go"
+    assert report.metadata.max_output_tokens == settings.ai_max_output_tokens
     assert report.metadata.context_characters == len(analysis_request_json(request))
     assert report.metadata.context_characters > 0
     assert settings.opencode_api_key is not None

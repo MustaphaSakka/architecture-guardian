@@ -90,7 +90,7 @@ Le MVP :
 - ne fixe aucun effort de raisonnement ;
 - n'envoie aucun paramètre de raisonnement par défaut ;
 - ignore `reasoning_content` et ne lit que `choices[0].message.content` ;
-- borne la sortie avec `GUARDIAN_AI_MAX_OUTPUT_TOKENS` (défaut `8000`) ;
+- borne la sortie avec `GUARDIAN_AI_MAX_OUTPUT_TOKENS` (défaut `16000`, configurable ; limite modèle `384000`) ;
 - borne l'entrée avec `GUARDIAN_AI_MAX_INPUT_CHARS` (défaut `60000` caractères de contexte sérialisé).
 
 ### Architecture

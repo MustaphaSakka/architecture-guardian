@@ -82,8 +82,8 @@ def test_settings_defaults(
     assert settings.ai_provider == "opencode_go"
     assert settings.ai_model == "deepseek-v4.1-flash"
     assert settings.ai_base_url == "https://opencode.ai/zen/go/v1"
-    assert settings.ai_timeout_seconds == 120.0
-    assert settings.ai_max_output_tokens == 8_000
+    assert settings.ai_timeout_seconds == 300.0
+    assert settings.ai_max_output_tokens == 16_000
     assert settings.ai_max_input_chars == 60_000
     assert settings.ai_include_descriptions is True
     assert settings.ai_include_properties is True

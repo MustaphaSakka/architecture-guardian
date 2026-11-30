@@ -348,7 +348,7 @@ uv run ruff format --check .
 uv run mypy src tests
 ```
 
-Les tests d'intégration utilisent le vrai WAR et Java. Le test symlink est ignoré sous Windows lorsque le privilège de création de lien symbolique n'est pas accordé ; il passe dans le conteneur Linux. Résultat local M4 : `181 passed, 2 skipped` (live AI et symlink).
+Les tests d'intégration utilisent le vrai WAR et Java. Le test symlink est ignoré sous Windows lorsque le privilège de création de lien symbolique n'est pas accordé ; il passe dans le conteneur Linux. Résultat local M4 : `184 passed, 2 skipped` (live AI et symlink).
 
 Le test live OpenCode Go est explicitement opt-in :
 

@@ -50,8 +50,8 @@ def _config() -> OpenCodeGoConfig:
         api_key=SecretStr("test-key"),
         base_url="https://opencode.ai/zen/go/v1",
         model="deepseek-v4.1-flash",
-        timeout_seconds=120.0,
-        max_output_tokens=8_000,
+        timeout_seconds=300.0,
+        max_output_tokens=16_000,
         response_format="none",
         prompt_version="m4-v1",
         user_agent="architecture-guardian/0.1.0",
@@ -142,7 +142,7 @@ def _body(
     content: str,
     *,
     finish_reason: str = "stop",
-    usage: dict[str, int] | None = None,
+    usage: dict[str, Any] | None = None,
 ) -> str:
     return json.dumps(
         {
@@ -157,7 +157,12 @@ def _body(
             ],
             "usage": usage
             if usage is not None
-            else {"prompt_tokens": 10, "completion_tokens": 20, "total_tokens": 30},
+            else {
+                "prompt_tokens": 10,
+                "completion_tokens": 20,
+                "total_tokens": 30,
+                "completion_tokens_details": {"reasoning_tokens": 12},
+            },
         }
     )
 
@@ -189,9 +194,10 @@ async def test_posts_one_request_with_required_headers_and_payload() -> None:
     assert headers["Authorization"] == "Bearer test-key"
     assert headers["User-Agent"] == "architecture-guardian/0.1.0"
     assert headers["x-opencode-session"]
-    assert timeout_seconds == 120.0
+    assert timeout_seconds == 300.0
     assert payload["model"] == "deepseek-v4.1-flash"
-    assert payload["max_tokens"] == 8_000
+    assert payload["max_tokens"] == 16_000
+    assert "max_completion_tokens" not in payload
     assert payload["temperature"] == 0.1
     assert "response_format" not in payload
     assert "tools" not in payload
@@ -235,6 +241,11 @@ async def test_success_parses_structured_report_and_ignores_reasoning() -> None:
     assert report.metadata.input_tokens == 10
     assert report.metadata.output_tokens == 20
     assert report.metadata.total_tokens == 30
+    assert report.metadata.reasoning_tokens == 12
+    assert report.metadata.finish_reason == "stop"
+    assert report.metadata.content_characters == len(_content())
+    assert report.metadata.reasoning_characters == len("internal reasoning")
+    assert report.metadata.max_output_tokens == 16_000
     assert "internal reasoning" not in report.summary
 
 
@@ -339,7 +350,7 @@ async def test_connection_error_is_mapped() -> None:
     assert report.error_code is AnalysisErrorCode.AI_PROVIDER_UNAVAILABLE
 
 
-async def test_content_filter_is_refused() -> None:
+async def test_content_filter_is_refused_with_diagnostics() -> None:
     transport = FakeTransport(HttpResponse(200, _body(_content(), finish_reason="content_filter")))
     provider = OpenCodeGoArchitectureAnalysisProvider(_config(), transport=transport)
 
@@ -347,23 +358,120 @@ async def test_content_filter_is_refused() -> None:
 
     assert report.status is AnalysisStatus.REFUSED
     assert report.error_code is AnalysisErrorCode.AI_REFUSED
+    assert report.metadata.finish_reason == "content_filter"
+    assert report.metadata.input_tokens == 10
+    assert report.metadata.output_tokens == 20
+    assert report.metadata.total_tokens == 30
 
 
-async def test_length_finish_reason_is_invalid_response() -> None:
-    transport = FakeTransport(HttpResponse(200, _body(_content(), finish_reason="length")))
+async def test_length_finish_reason_preserves_usage_and_diagnostics() -> None:
+    content = '{"summary": "tronque"'
+    usage = {
+        "prompt_tokens": 100,
+        "completion_tokens": 16_000,
+        "total_tokens": 16_100,
+        "completion_tokens_details": {"reasoning_tokens": 15_500},
+    }
+    transport = FakeTransport(
+        HttpResponse(200, _body(content, finish_reason="length", usage=usage))
+    )
     provider = OpenCodeGoArchitectureAnalysisProvider(_config(), transport=transport)
 
     report = await provider.analyze(_request())
 
+    assert report.status is AnalysisStatus.FAILED
     assert report.error_code is AnalysisErrorCode.AI_INVALID_RESPONSE
+    assert report.metadata.finish_reason == "length"
+    assert report.metadata.input_tokens == 100
+    assert report.metadata.output_tokens == 16_000
+    assert report.metadata.total_tokens == 16_100
+    assert report.metadata.reasoning_tokens == 15_500
+    assert report.metadata.content_characters == len(content)
+    assert report.metadata.reasoning_characters == len("internal reasoning")
+    assert report.metadata.max_output_tokens == 16_000
+    assert report.metadata.duration_ms >= 0
 
 
-async def test_empty_content_with_reasoning_only_is_invalid() -> None:
+async def test_empty_content_preserves_usage_and_reasoning_diagnostics() -> None:
     body = json.dumps(
         {
             "choices": [
                 {
                     "message": {"content": "", "reasoning_content": "only reasoning"},
+                    "finish_reason": "stop",
+                }
+            ],
+            "usage": {
+                "prompt_tokens": 50,
+                "completion_tokens": 60,
+                "total_tokens": 110,
+                "completion_tokens_details": {"reasoning_tokens": 40},
+            },
+        }
+    )
+    transport = FakeTransport(HttpResponse(200, body))
+    provider = OpenCodeGoArchitectureAnalysisProvider(_config(), transport=transport)
+
+    report = await provider.analyze(_request())
+
+    assert report.error_code is AnalysisErrorCode.AI_INVALID_RESPONSE
+    assert report.metadata.finish_reason == "stop"
+    assert report.metadata.content_characters == 0
+    assert report.metadata.reasoning_characters == len("only reasoning")
+    assert report.metadata.input_tokens == 50
+    assert report.metadata.output_tokens == 60
+    assert report.metadata.total_tokens == 110
+    assert report.metadata.reasoning_tokens == 40
+    assert report.metadata.duration_ms >= 0
+
+
+async def test_truncated_json_preserves_usage_and_diagnostics() -> None:
+    content = '{"summary": "incomplet"'
+    usage = {
+        "prompt_tokens": 70,
+        "completion_tokens": 80,
+        "total_tokens": 150,
+        "completion_tokens_details": {"reasoning_tokens": 20},
+    }
+    transport = FakeTransport(HttpResponse(200, _body(content, usage=usage)))
+    provider = OpenCodeGoArchitectureAnalysisProvider(_config(), transport=transport)
+
+    report = await provider.analyze(_request())
+
+    assert report.error_code is AnalysisErrorCode.AI_INVALID_RESPONSE
+    assert report.metadata.finish_reason == "stop"
+    assert report.metadata.content_characters == len(content)
+    assert report.metadata.input_tokens == 70
+    assert report.metadata.output_tokens == 80
+    assert report.metadata.total_tokens == 150
+    assert report.metadata.reasoning_tokens == 20
+
+
+async def test_reasoning_tokens_direct_usage_field_is_supported() -> None:
+    usage = {
+        "prompt_tokens": 1,
+        "completion_tokens": 2,
+        "total_tokens": 3,
+        "reasoning_tokens": 2,
+    }
+    transport = FakeTransport(HttpResponse(200, _body(_content(), usage=usage)))
+    provider = OpenCodeGoArchitectureAnalysisProvider(_config(), transport=transport)
+
+    report = await provider.analyze(_request())
+
+    assert report.status is AnalysisStatus.COMPLETED
+    assert report.metadata.reasoning_tokens == 2
+
+
+async def test_usage_absent_leaves_token_metadata_none() -> None:
+    body = json.dumps(
+        {
+            "choices": [
+                {
+                    "message": {
+                        "content": _content(),
+                        "reasoning_content": "r",
+                    },
                     "finish_reason": "stop",
                 }
             ]
@@ -374,4 +482,11 @@ async def test_empty_content_with_reasoning_only_is_invalid() -> None:
 
     report = await provider.analyze(_request())
 
-    assert report.error_code is AnalysisErrorCode.AI_INVALID_RESPONSE
+    assert report.status is AnalysisStatus.COMPLETED
+    assert report.metadata.input_tokens is None
+    assert report.metadata.output_tokens is None
+    assert report.metadata.total_tokens is None
+    assert report.metadata.reasoning_tokens is None
+    assert report.metadata.finish_reason == "stop"
+    assert report.metadata.content_characters == len(_content())
+    assert report.metadata.reasoning_characters == 1

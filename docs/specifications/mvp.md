@@ -631,7 +631,7 @@ Sections obligatoires :
 ## 14. Exigences non fonctionnelles
 
 - **Sécurité :** allowlist de chemins, subprocess sans shell, secrets en environnement, redaction, HTML échappé, MCP read-only.
-- **Performance :** timeout Structurizr 60 s, timeout IA 120 s, taille maximale du DSL, du JSON exporté et du contexte IA.
+- **Performance :** timeout Structurizr 60 s, timeout IA 300 s, budget de sortie IA 16 000 tokens, taille maximale du DSL, du JSON exporté et du contexte IA.
 - **Observabilité :** fournisseur, modèle, version de prompt, durée, taille du contexte, usage de tokens, avertissements de contexte et de grounding. Aucune clé ni en-tête d'authentification.
 - **Testabilité :** ports injectables, mode mock IA, fixtures de workspaces.
 - **Reproductibilité :** `uv.lock`, version Structurizr épinglée, image Docker versionnée.

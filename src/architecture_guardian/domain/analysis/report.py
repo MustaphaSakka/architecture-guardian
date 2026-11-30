@@ -195,6 +195,10 @@ class AnalysisMetadata:
     context JSON block included in the provider request. It excludes the system
     prompt, user instructions, nonce delimiters, HTTP headers and the model
     response. It is 0 when no provider request was attempted.
+
+    ``finish_reason``, ``content_characters``, ``reasoning_characters`` and
+    ``reasoning_tokens`` are safe provider diagnostics. They never contain the
+    response text itself.
     """
 
     provider: str
@@ -205,6 +209,11 @@ class AnalysisMetadata:
     input_tokens: int | None = None
     output_tokens: int | None = None
     total_tokens: int | None = None
+    reasoning_tokens: int | None = None
+    finish_reason: str | None = None
+    content_characters: int | None = None
+    reasoning_characters: int | None = None
+    max_output_tokens: int | None = None
     context_characters: int = 0
     context_truncated: bool = False
     omitted_elements: int = 0
@@ -216,10 +225,21 @@ class AnalysisMetadata:
             _require_text(str(getattr(self, field_name)), f"Analysis metadata {field_name}")
         if self.duration_ms < 0:
             raise DomainValidationError("Analysis duration must not be negative")
-        for field_name in ("input_tokens", "output_tokens", "total_tokens"):
+        for field_name in (
+            "input_tokens",
+            "output_tokens",
+            "total_tokens",
+            "reasoning_tokens",
+            "content_characters",
+            "reasoning_characters",
+        ):
             value = getattr(self, field_name)
             if value is not None and value < 0:
                 raise DomainValidationError(f"Analysis {field_name} must not be negative")
+        if self.finish_reason is not None:
+            _require_text(self.finish_reason, "Analysis finish_reason")
+        if self.max_output_tokens is not None and self.max_output_tokens <= 0:
+            raise DomainValidationError("Analysis max_output_tokens must be positive")
         if self.context_characters < 0:
             raise DomainValidationError("Analysis context characters must not be negative")
         for field_name in (
