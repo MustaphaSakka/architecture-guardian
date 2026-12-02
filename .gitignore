@@ -34,6 +34,8 @@ reports/
 # Local tool downloads and scratch exports
 tools/structurizr/
 tools/tmp/
+# Structurizr WAR: downloaded and verified locally, never versioned
+*.war
 
 # Editors
 .vscode/

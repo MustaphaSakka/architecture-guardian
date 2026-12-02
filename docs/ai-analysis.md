@@ -1,6 +1,6 @@
 # Analyse IA optionnelle — M4
 
-> **Statut :** implémenté, en attente de validation. L'intégration réelle OpenCode Go n'a pas été exécutée en live faute de clé `OPENCODE_API_KEY`. Le mode mock, le mode désactivé, le grounding et les tests hors réseau sont opérationnels.
+> **Statut :** implémenté et validé au M4. L'intégration réelle OpenCode Go n'a pas été exécutée en live faute de clé `OPENCODE_API_KEY`. Le mode mock, le mode désactivé, le grounding et les tests hors réseau sont opérationnels.
 
 ---
 

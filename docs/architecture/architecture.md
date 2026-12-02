@@ -1,6 +1,6 @@
 # Architecture cible — Architecture Guardian
 
-> **Statut :** architecture cible validée au Milestone 0. Les Milestones 1, 2, 3 et 4 sont validés. Le Milestone 5 implémente le serveur MCP stdio ; il est en attente de validation. Le Milestone 6 n'est pas démarré.
+> **Statut :** architecture cible validée au Milestone 0. Les Milestones 1 à 5 sont réalisés ; le M5 fournit le serveur MCP stdio et est couvert par les tests. Le Milestone 6 n'est pas démarré.
 > Les choix marqués « à vérifier » ou « sous réserve » doivent être confirmés aux milestones concernés.
 
 ---

@@ -4,7 +4,7 @@
 
 Architecture Guardian analyse un modèle d'architecture C4 décrit en Structurizr DSL, exécute des règles de conformité déterministes, produit un rapport exploitable et propose une analyse qualitative optionnelle via OpenCode Go et DeepSeek V4.1 Flash.
 
-> **Statut :** Milestone 5 — serveur MCP stdio implémenté, en attente de validation.
+> **Statut :** Milestone 5 — serveur MCP stdio réalisé et testé. M6 non démarré.
 > Le socle charge un workspace DSL, le mappe vers le modèle C4 interne, évalue un catalogue YAML de règles, calcule un quality gate et produit une analyse qualitative séparée. M2, M3 et M4 sont exposés via MCP sans duplication de logique métier. Le test live OpenCode Go n'a pas été exécuté faute de clé `OPENCODE_API_KEY` ; le mode mock est la référence reproductible.
 
 ---
@@ -154,7 +154,7 @@ Les outils MCP livrés au M5 réutilisent `LoadArchitecture`, `EvaluateArchitect
 
 ## 5. Stack technique et statut des décisions
 
-Versions vérifiées sur PyPI et la documentation officielle le **29/11/2026**. Les métadonnées OpenCode Go ont été vérifiées le **30/11/2026**. Les installations M1/M2/M3/M4 et les tests hors réseau ont été exécutés.
+Versions vérifiées sur PyPI et la documentation officielle le **29/11/2026**. Les métadonnées OpenCode Go ont été vérifiées le **30/11/2026**. Les installations et les tests hors réseau M1/M2/M3/M4/M5 ont été exécutés.
 
 | Sujet | Choix cible | Statut |
 |---|---|---|
@@ -172,10 +172,10 @@ Versions vérifiées sur PyPI et la documentation officielle le **29/11/2026**. 
 | Règles YAML | PyYAML 6.0.4 + validation Pydantic | **Validé** (M3) |
 | Moteur de règles | 8 règles, 5 statuts, relations explicites/implicites | **Validé** (M3) |
 | Quality gate | CRITICAL/HIGH bloquants, INCONCLUSIVE advisory | **Validé** (M3) |
-| Tests | pytest 9.2.0, pytest-asyncio 1.5.0, marqueur `live_ai` | **Validé** (M1/M2/M3/M4 hors live) |
+| Tests | pytest 9.2.0, pytest-asyncio 1.5.0, marqueur `live_ai` | **Validé** (M1/M2/M3/M4/M5 hors live) |
 | Client de test | httpx2 2.16.2 | **Validé** |
-| Qualité | Ruff 0.17.6, MyPy 2.4.1 | **Validé** (M1/M2/M3/M4) |
-| Conteneurisation | Docker — Python 3.13 + JRE 21 + WAR + règles + IA mock | **Validé** (M2/M3/M4) |
+| Qualité | Ruff 0.17.6, MyPy 2.4.1 | **Validé** (M1/M2/M3/M4/M5) |
+| Conteneurisation | Docker — Python 3.13 + JRE 21 + WAR + règles + IA mock + MCP | **Validé** (M2/M3/M4/M5) |
 | CI/CD | GitLab CI | **En attente** (runner/registry ; ne bloque pas M1-M6) |
 | Comparaison | Diff déterministe + `/compare` REST/MCP/CLI | **Différé** ; non implémenté |
 
@@ -340,6 +340,10 @@ Configuration Claude Code (`.mcp.json`) :
 
 Le serveur est read-only, valide les chemins via M2 et n'expose aucun outil d'écriture. `get_analysis_report` n'est pas disponible faute de persistance. Voir [docs/mcp.md](docs/mcp.md).
 
+Exemple de demande dans Claude Code :
+
+> Charge `workspace.dsl` avec `load_architecture`, exécute `evaluate_architecture`, puis lance `analyze_architecture` avec `enable_ai=false`. Résume séparément les résultats M3 et M4 et indique si le quality gate est PASS ou FAIL.
+
 ### Lancement local
 
 ```powershell
@@ -438,11 +442,13 @@ Sans ces variables, il est ignoré. Aucun test unitaire n'appelle le réseau.
 | **M2** | Intégration Structurizr, validation DSL, export JSON, modèle C4 interne, image Docker — terminé et validé |
 | **M3** | Moteur de règles YAML et catalogue initial — terminé et validé |
 | **M4** | Analyse IA optionnelle OpenCode Go/DeepSeek, mode mock, grounding — terminé et validé |
-| **M5** | Serveur MCP stdio (load/evaluate/analyze) — implémenté, en attente de validation ; comparaison différée |
+| **M5** | Serveur MCP stdio (load/evaluate/analyze) — réalisé et testé ; comparaison différée |
 | **M6** | API REST, CLI et reporting JSON/HTML |
 | **M7** | GitLab CI/CD, artifacts et quality gates |
 
 Chaque milestone est validé avant de passer au suivant. Voir [docs/roadmap.md](docs/roadmap.md).
+
+La roadmap du projet définit M6 (API REST, CLI et reporting) et M7 (GitLab CI/CD). Aucun jalon M8/M9 n'est défini à ce stade ; toute extension sera ajoutée à la roadmap avant implémentation.
 
 ---
 
@@ -472,6 +478,24 @@ Chaque milestone est validé avant de passer au suivant. Voir [docs/roadmap.md](
 
 ---
 
-## 11. Licence
+## 11. Limitations connues
+
+- Le test live OpenCode Go n'a pas été exécuté faute de clé `OPENCODE_API_KEY` ; le mode mock reste la référence reproductible.
+- Le chemin `chat/completions`, le comportement réel de `response_format` et les erreurs `429` ne sont pas encore vérifiés en live.
+- L'URL de base OpenCode Go fournie diffère de celle publiée dans les métadonnées du modèle ; elle reste configurable.
+- Le serveur MCP est limité au transport `stdio` ; aucun transport HTTP/SSE n'est exposé.
+- L'annotation `openWorldHint=False` reflète la configuration par défaut (IA désactivée). Si l'IA live est activée, `analyze_architecture` effectue un appel externe ; l'annotation devra être réévaluée (décision en attente).
+- Aucune persistance de rapport n'existe dans le MVP, donc `get_analysis_report` n'est pas exposé.
+- La comparaison d'architectures et `compare_architectures` sont différées.
+- L'API REST se limite au health check ; la CLI n'est pas encore implémentée.
+- L'analyse IA est consultative et non exhaustive ; elle ne remplace jamais M3 ni une revue humaine.
+- Aucun historique d'analyse n'est conservé.
+- La pipeline GitLab CI/CD reste à mettre en place au M7 ; aucun runner n'est encore confirmé.
+- Le test de protection symlink est ignoré sous Windows sans privilège de création de lien symbolique ; il est exécuté dans le conteneur Linux.
+- La politique de licence reste à définir.
+
+---
+
+## 12. Licence
 
 À définir. Aucune licence n'est appliquée à ce stade.

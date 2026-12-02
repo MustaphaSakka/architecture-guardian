@@ -1,6 +1,6 @@
 # Roadmap — Architecture Guardian
 
-> **Statut :** Milestones 0, 1, 2, 3 et 4 validés. Milestone 5 implémenté, en attente de validation. Le test live OpenCode Go n'a pas été exécuté faute de clé. Le Milestone 6 n'est pas démarré.
+> **Statut :** Milestones 0 à 5 réalisés. Le Milestone 5 (serveur MCP stdio) est implémenté et couvert par les tests. Le test live OpenCode Go n'a pas été exécuté faute de clé. Le Milestone 6 n'est pas démarré.
 > Chaque milestone doit être validé avant de passer au suivant. Claude Code ne doit pas anticiper un milestone ultérieur sans demande explicite.
 
 ---
@@ -208,7 +208,7 @@
 
 ### M5 — Serveur MCP
 
-**Statut :** implémenté, en attente de validation. Comparaison différée.
+**Statut :** réalisé et testé (M5). Comparaison différée.
 
 **Objectif :** exposer les cas d'utilisation M2, M3 et M4 via un serveur MCP stdio.
 

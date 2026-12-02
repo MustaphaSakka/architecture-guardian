@@ -13,7 +13,7 @@ Ce fichier est le référentiel permanent des instructions destinées à Claude 
 - **Milestone 2** : terminé et validé.
 - **Milestone 3** : terminé et validé.
 - **Milestone 4** : terminé et validé.
-- **Milestone 5** : serveur MCP stdio implémenté, en attente de validation utilisateur. Ne pas commencer M6 sans validation explicite.
+- **Milestone 5** : serveur MCP stdio réalisé et testé ; validation utilisateur finale en attente. Ne pas commencer M6 sans validation explicite.
 - Le socle M5 charge un workspace, l'évalue avec un catalogue YAML, calcule un quality gate, produit une analyse qualitative séparée et expose les cas d'utilisation via MCP (`load_architecture`, `evaluate_architecture`, `analyze_architecture`).
 - Le test live OpenCode Go n'a pas été exécuté faute de clé `OPENCODE_API_KEY`. Le mode mock est la référence reproductible.
 - Aucune CLI définitive n'est implémentée.
@@ -397,7 +397,7 @@ Ne jamais inventer une commande ou la présenter comme opérationnelle avant de 
 | **M2** | Structurizr, validation DSL, export JSON, modèle C4 interne, image Docker — terminé et validé |
 | **M3** | Moteur de règles YAML et catalogue initial — terminé et validé |
 | **M4** | Analyse IA optionnelle OpenCode Go/DeepSeek, mode mock, contexte sûr et grounding — terminé et validé |
-| **M5** | Serveur MCP stdio (load/evaluate/analyze) — implémenté, en attente de validation ; comparaison différée |
+| **M5** | Serveur MCP stdio (load/evaluate/analyze) — réalisé et testé ; comparaison différée |
 | **M6** | API REST, CLI et reporting JSON/HTML |
 | **M7** | GitLab CI/CD, artifacts et quality gates |
 
@@ -462,6 +462,7 @@ Pendant l'implémentation :
 | `response_format` et sortie structurée | Non vérifié en live | Tester `none` puis `json_object` ; ne pas supposer JSON Schema |
 | URL de base OpenCode Go | Divergence documentée | Tester `https://opencode.ai/zen/go/v1` puis `https://opencode.ai/inference/go/openai/v1` |
 | Conditions et limites d'usage OpenCode Go | À vérifier avant usage déployé | Consulter les termes, quotas et rétention du fournisseur |
+| Annotation `openWorldHint` de `analyze_architecture` | `False` par politique M5, alors que l'IA activée effectue un appel externe | Réévaluer avant activation IA en production ; décision utilisateur requise |
 | Modèle, effort et budget | Modèle initial choisi (`deepseek-v4.1-flash`) ; effort non envoyé | Benchmark qualité/latence/coût sur analyse live |
 | Disponibilité d'un runner/registry GitLab | En attente | Confirmer avant M7 ; ne bloque pas M1-M6 |
 | Politique de licence | En attente | Décider avant publication |

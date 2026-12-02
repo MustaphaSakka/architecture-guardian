@@ -1,6 +1,6 @@
 # Serveur MCP — M5
 
-> **Statut :** implémenté, en attente de validation. Transport `stdio` uniquement. Le SDK officiel `mcp` 2.3.0 est utilisé via `MCPServer`.
+> **Statut :** implémenté et testé au M5. Transport `stdio` uniquement. Le SDK officiel `mcp` 2.3.0 est utilisé via `MCPServer`.
 
 ---
 
@@ -177,7 +177,6 @@ Exemple de `.mcp.json` à la racine du projet :
         "architecture_guardian.interfaces.mcp"
       ],
       "env": {
-        "GUARDIAN_ENVIRONMENT": "development",
         "GUARDIAN_AI_ENABLED": "false"
       },
       "timeout": 600000
@@ -207,7 +206,7 @@ Notes :
 
 Dans Claude Code :
 
-> Charge `architecture/workspace.dsl` avec `load_architecture`, exécute `evaluate_architecture`, puis lance `analyze_architecture` avec `enable_ai=false`. Résume séparément les résultats M3 et M4 et indique si le quality gate est PASS ou FAIL.
+> Charge `workspace.dsl` avec `load_architecture`, exécute `evaluate_architecture`, puis lance `analyze_architecture` avec `enable_ai=false`. Résume séparément les résultats M3 et M4 et indique si le quality gate est PASS ou FAIL.
 
 Ou :
 
@@ -283,6 +282,7 @@ uv lock --check
 - `analyze_architecture` recharge et réévalue le workspace à chaque appel.
 - L'analyse IA reste optionnelle et dépend de la configuration M4.
 - Les annotations déclarent `openWorldHint=False` conformément à la politique projet ; l'accès IA est désactivé par défaut et ne modifie jamais l'architecture.
+- `openWorldHint=False` décrit la configuration livrée par défaut (IA désactivée). Si l'IA live est activée, `analyze_architecture` effectue un appel externe vers OpenCode Go ; la pertinence de l'annotation devra alors être réévaluée. Cette décision est en attente et n'a pas été modifiée au M5.
 - Les outils retournent les informations nécessaires à la décision, pas le modèle C4 complet.
 
 ---

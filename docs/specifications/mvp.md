@@ -1,6 +1,6 @@
 # Spécification du MVP — Architecture Guardian
 
-> **Statut :** spécification de cadrage du Milestone 0, mise à jour après le M5. Les Milestones 1, 2, 3 et 4 sont validés. Le Milestone 5 implémente le serveur MCP stdio ; il est en attente de validation. Le test live OpenCode Go n'a pas été exécuté faute de clé. Le Milestone 6 n'est pas démarré.
+> **Statut :** spécification de cadrage du Milestone 0, mise à jour après le M5. Les Milestones 1 à 5 sont réalisés ; le M5 fournit le serveur MCP stdio et est couvert par les tests. Le test live OpenCode Go n'a pas été exécuté faute de clé. Le Milestone 6 n'est pas démarré.
 > Les choix techniques sont marqués selon leur statut : **Validé**, **Validé sous réserve**, **À vérifier**, **En attente de décision**.
 
 ---
@@ -109,7 +109,7 @@ Le MVP doit permettre à un architecte de :
 - `get_analysis_report` non exposé faute de persistance.
 - `compare_architectures` différé.
 
-**Statut :** implémenté au M5, en attente de validation. Voir [docs/mcp.md](../mcp.md).
+**Statut :** implémenté et testé au M5. Voir [docs/mcp.md](../mcp.md).
 
 ### F6 — API REST
 

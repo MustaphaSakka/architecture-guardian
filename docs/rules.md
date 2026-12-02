@@ -1,6 +1,6 @@
 # Moteur de règles déterministe
 
-> **Statut :** implémenté au Milestone 3, en attente de validation. Aucune règle ne dépend de l'IA.
+> **Statut :** implémenté et validé au Milestone 3. Aucune règle ne dépend de l'IA.
 
 ## 1. Objectif
 
