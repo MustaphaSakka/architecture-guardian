@@ -13,10 +13,11 @@ Ce fichier est le référentiel permanent des instructions destinées à Claude 
 - **Milestone 2** : terminé et validé.
 - **Milestone 3** : terminé et validé.
 - **Milestone 4** : terminé et validé.
-- **Milestone 5** : serveur MCP stdio réalisé et testé ; validation utilisateur finale en attente. Ne pas commencer M6 sans validation explicite.
-- Le socle M5 charge un workspace, l'évalue avec un catalogue YAML, calcule un quality gate, produit une analyse qualitative séparée et expose les cas d'utilisation via MCP (`load_architecture`, `evaluate_architecture`, `analyze_architecture`).
+- **Milestone 5** : serveur MCP stdio réalisé et testé.
+- **Milestone 6** : API REST, CLI `architecture-guardian` et reporting JSON/Markdown réalisés et testés ; validation utilisateur finale en attente. Ne pas commencer M7 sans validation explicite.
+- Le socle M6 charge un workspace, l'évalue avec un catalogue YAML, calcule un quality gate, produit une analyse qualitative séparée et expose les cas d'utilisation via REST (`/api/v1/architectures/load|evaluate|analyze`), MCP (`load_architecture`, `evaluate_architecture`, `analyze_architecture`) et CLI (`load`, `evaluate`, `analyze`).
+- REST et CLI partagent la même couche de reporting (`ReportDocument`, `ReportService`) ; REST renvoie le rapport JSON par défaut et Markdown avec `?format=markdown`.
 - Le test live OpenCode Go n'a pas été exécuté faute de clé `OPENCODE_API_KEY`. Le mode mock est la référence reproductible.
-- Aucune CLI définitive n'est implémentée.
 
 ---
 
@@ -81,8 +82,9 @@ src/architecture_guardian/
 ├── application/
 │   ├── dto.py                 # WorkspaceSource, LoadedArchitecture
 │   ├── exceptions.py          # erreurs de chargement, mapping, catalogue, analyse
-│   ├── ports/                 # ArchitectureLoader, RuleCatalogLoader, ArchitectureAnalysisProvider
+│   ├── ports/                 # ArchitectureLoader, RuleCatalogLoader, provider IA, ReportRenderer
 │   ├── services/              # QualityGateEvaluator, contexte sûr, grounding
+│   ├── reporting/             # ReportDocument, ReportBuilder, ReportService
 │   └── use_cases/             # LoadArchitecture, EvaluateArchitecture, AnalyzeArchitecture
 ├── infrastructure/
 │   ├── config/settings.py     # configuration centralisée
@@ -90,13 +92,15 @@ src/architecture_guardian/
 │   ├── structurizr/           # WAR, subprocess, intégrité, JSON mapper
 │   ├── rules/                 # YAML, Pydantic, registre, built-ins
 │   ├── ai/                    # OpenCode Go, mock, désactivé, schémas, prompts
-│   └── reporting/             # adaptateur prévu au M6
+│   └── reporting/             # sérialisation, renderers JSON et Markdown
 ├── interfaces/
-│   ├── rest/                  # FastAPI : routes, schémas, erreurs
+│   ├── rest/                  # FastAPI : health + routes /api/v1/architectures
 │   ├── mcp/                   # serveur MCP stdio, schémas, handlers, entry point
-│   └── cli/                   # commandes prévues au M6
+│   └── cli/                   # argparse, commandes load/evaluate/analyze
 ├── bootstrap/
 │   ├── app.py                 # composition root REST
+│   ├── cli.py                 # composition root et entry point console
+│   ├── reporting.py           # wiring reporting
 │   ├── architecture.py        # wiring loader + use case
 │   ├── rules.py               # wiring règles
 │   ├── ai.py                  # wiring analyse IA
@@ -245,18 +249,21 @@ Le moteur ne doit jamais être influencé par l'IA. Les résultats IA restent da
 
 `get_analysis_report` n'est pas exposé : aucune persistance de rapport n'existe dans le MVP. `compare_architectures` reste une évolution ultérieure.
 
-### Endpoints REST cibles
+### Endpoints REST M6
 
-- `POST /api/v1/architectures/validate`
+- `POST /api/v1/architectures/load`
+- `POST /api/v1/architectures/evaluate`
 - `POST /api/v1/architectures/analyze`
-- `POST /api/v1/architectures/compare`
-- `GET /api/v1/architectures/rules`
 - `GET /health` (canonique M1)
 - `GET /api/v1/health` (alias du contrat M0, même handler)
 
+`?format=json` (défaut) ou `?format=markdown`. Un Quality Gate `FAIL` reste en HTTP 200.
+Les erreurs utilisent `application/problem+json` avec un champ `code` stable.
+`/compare`, `/rules` et l'authentification ne sont pas implémentés en M6.
+
 ### Comparaison d'architectures
 
-> Implémentation différée après le M5 ; les outils MCP livrés ne l'exposent pas encore.
+> Implémentation différée après le M6 ; les interfaces livrées ne l'exposent pas encore.
 
 - `POST /compare`, l'outil MCP `compare_architectures` et la commande CLI `compare` appelleront le même cas d'utilisation `CompareArchitectures`.
 - Aucune logique de diff ne doit être écrite dans un router, un handler MCP ou une commande CLI.
@@ -300,8 +307,13 @@ Règles minimales, applicables à tout code futur :
 - Vérifier les références IA contre le modèle C4 et le rapport M3 ; calculer `grounded` côté application.
 - Les handlers MCP ne contiennent aucune logique métier et passent les chemins au résolveur allowlisté M2.
 - Les outils MCP sont read-only ; les erreurs sont traduites en `ToolError` avec un code stable et un message sûr.
+- Les routes REST et la CLI ne réimplémentent pas la sécurité des chemins : elles délèguent au résolveur M2.
+- REST n'accepte ni upload ni DSL inline ; le corps est limité par `GUARDIAN_MAX_REQUEST_BODY_BYTES`.
+- En local, l'API écoute sur `127.0.0.1` ; dans Docker, le port est publié uniquement sur `127.0.0.1` côté hôte.
+- Les rapports JSON/Markdown n'incluent ni chemin absolu, ni secret, ni prompt/réponse IA brute.
+- Le rendu Markdown échappe les contenus non fiables et ne génère aucun HTML brut.
 - Les logs MCP vont sur `stderr` ; `stdout` reste réservé au protocole stdio.
-- Auto-échapper le HTML des rapports.
+- Échapper les contenus non fiables dans les rapports Markdown ; ne jamais générer de HTML brut.
 - Ne pas inclure de chemins absolus dans les rapports.
 
 ---
@@ -356,12 +368,12 @@ Les commandes M1/M2/M3/M4/M5 sont opérationnelles et ont été exécutées avec
 | Commande | Milestone | Statut |
 |---|---|---|
 | `uv sync --all-groups` | M1/M4/M5 | Testé |
-| `uv run pytest -m "not integration"` | M1/M2/M3/M4/M5 | Testé |
-| `uv run pytest -m integration` | M2/M3/M4/M5 | Testé (WAR réel ; live AI ignoré ; MCP stdio) |
-| `uv run pytest` | M1/M2/M3/M4/M5 | Testé |
-| `uv run ruff check .` | M1/M2/M3/M4/M5 | Testé |
-| `uv run ruff format --check .` | M1/M2/M3/M4/M5 | Testé |
-| `uv run mypy src tests` | M1/M2/M3/M4/M5 | Testé |
+| `uv run pytest -m "not integration"` | M1/M2/M3/M4/M5/M6 | Testé |
+| `uv run pytest -m integration` | M2/M3/M4/M5/M6 | Testé (WAR réel ; live AI ignoré ; MCP stdio ; REST/CLI) |
+| `uv run pytest` | M1/M2/M3/M4/M5/M6 | Testé |
+| `uv run ruff check .` | M1/M2/M3/M4/M5/M6 | Testé |
+| `uv run ruff format --check .` | M1/M2/M3/M4/M5/M6 | Testé |
+| `uv run mypy src tests` | M1/M2/M3/M4/M5/M6 | Testé |
 | `uv run uvicorn architecture_guardian.main:app --reload` | M1 | Testé |
 | `uv run python scripts/install_structurizr.py` | M2 | Testé |
 | `uv run python scripts/smoke_load.py workspace.dsl` | M2 | Testé |
@@ -380,7 +392,14 @@ Les commandes M1/M2/M3/M4/M5 sont opérationnelles et ont été exécutées avec
 | `uv run python -m architecture_guardian.interfaces.mcp` | M5 | Testé (stdio, client MCP) |
 | `uv run pytest tests/unit/mcp` | M5 | Testé |
 | `uv run pytest tests/integration/mcp` | M5 | Testé (WAR réel) |
-| CLI `guardian` | M6 | À définir |
+| `uv run architecture-guardian load workspace.dsl` | M6 | Testé |
+| `uv run architecture-guardian evaluate workspace.dsl --format json` | M6 | Testé |
+| `uv run architecture-guardian analyze workspace.dsl --no-ai` | M6 | Testé |
+| `uv run pytest tests/unit/rest tests/unit/cli tests/unit/reporting` | M6 | Testé |
+| `uv run pytest tests/integration/rest tests/integration/cli` | M6 | Testé (WAR réel) |
+| `docker build -t architecture-guardian:m6 .` | M6 | Testé |
+| `docker run --rm -p 127.0.0.1:8000:8000 architecture-guardian:m6` | M6 | Testé |
+| `docker run --rm architecture-guardian:m6 architecture-guardian evaluate workspace.dsl --format json` | M6 | Testé |
 
 Ne jamais inventer une commande ou la présenter comme opérationnelle avant de l'avoir exécutée. Mettre ce tableau à jour à chaque milestone.
 
@@ -398,8 +417,10 @@ Ne jamais inventer une commande ou la présenter comme opérationnelle avant de 
 | **M3** | Moteur de règles YAML et catalogue initial — terminé et validé |
 | **M4** | Analyse IA optionnelle OpenCode Go/DeepSeek, mode mock, contexte sûr et grounding — terminé et validé |
 | **M5** | Serveur MCP stdio (load/evaluate/analyze) — réalisé et testé ; comparaison différée |
-| **M6** | API REST, CLI et reporting JSON/HTML |
-| **M7** | GitLab CI/CD, artifacts et quality gates |
+| **M6** | API REST, CLI et reporting JSON/Markdown — réalisé et testé ; validation utilisateur finale en attente |
+| **M7** | Interface Web Vue.js 3 + TypeScript |
+| **M8** | GitLab CI/CD, artifacts et quality gates |
+| **M9** | Terraform et infrastructure AWS |
 
 ### Hors MVP
 
@@ -464,7 +485,9 @@ Pendant l'implémentation :
 | Conditions et limites d'usage OpenCode Go | À vérifier avant usage déployé | Consulter les termes, quotas et rétention du fournisseur |
 | Annotation `openWorldHint` de `analyze_architecture` | `False` par politique M5, alors que l'IA activée effectue un appel externe | Réévaluer avant activation IA en production ; décision utilisateur requise |
 | Modèle, effort et budget | Modèle initial choisi (`deepseek-v4.1-flash`) ; effort non envoyé | Benchmark qualité/latence/coût sur analyse live |
-| Disponibilité d'un runner/registry GitLab | En attente | Confirmer avant M7 ; ne bloque pas M1-M6 |
+| Disponibilité d'un runner/registry GitLab | En attente | Confirmer avant M8 ; ne bloque pas M1-M7 |
+| Authentification de l'API REST | Hors M6 | À décider avant toute exposition réseau non locale |
+| Rapport HTML dérivé | Différé (ADR-009 amendé par ADR-012) | Markdown livré au M6 ; HTML à étudier ultérieurement |
 | Politique de licence | En attente | Décider avant publication |
 
 ---
@@ -477,5 +500,8 @@ Pendant l'implémentation :
 - [Documentation du moteur de règles](docs/rules.md)
 - [Documentation de l'analyse IA](docs/ai-analysis.md)
 - [Documentation du serveur MCP](docs/mcp.md)
+- [Documentation de l'API REST](docs/rest-api.md)
+- [Documentation de la CLI](docs/cli.md)
+- [Documentation du reporting](docs/reporting.md)
 - [Roadmap](docs/roadmap.md)
 - [ADR](docs/decisions/)

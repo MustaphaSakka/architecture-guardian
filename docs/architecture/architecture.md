@@ -1,6 +1,6 @@
 # Architecture cible — Architecture Guardian
 
-> **Statut :** architecture cible validée au Milestone 0. Les Milestones 1 à 5 sont réalisés ; le M5 fournit le serveur MCP stdio et est couvert par les tests. Le Milestone 6 n'est pas démarré.
+> **Statut :** architecture cible validée au Milestone 0. Les Milestones 1 à 6 sont réalisés ; le M5 fournit le serveur MCP stdio, et le M6 fournit l'API REST, la CLI et le reporting JSON/Markdown. Le Milestone 7 n'est pas démarré.
 > Les choix marqués « à vérifier » ou « sous réserve » doivent être confirmés aux milestones concernés.
 
 ---
@@ -12,7 +12,7 @@
 - Charger et valider un workspace Structurizr DSL sans parser DSL maison.
 - Convertir le modèle exporté en un modèle C4 interne indépendant de Structurizr.
 - Exécuter des règles de conformité déterministes, configurables en YAML.
-- Produire un rapport JSON canonique et un rapport HTML dérivé.
+- Produire un rapport JSON canonique et un rapport Markdown lisible ; le HTML est différé.
 - Fournir une analyse qualitative optionnelle via OpenCode Go et DeepSeek V4.1 Flash, sans jamais remplacer les contrôles déterministes.
 - Exposer les mêmes cas d'utilisation via REST, MCP et CLI.
 - Intégrer les contrôles dans GitLab CI/CD.
@@ -65,7 +65,7 @@ C4Container
 
   Container(core, "Cœur applicatif", "Python", "Domaine, cas d'utilisation, ports, services")
 
-  Container(files, "Fichiers", "Système de fichiers", "Workspaces DSL, règles YAML, rapports JSON/HTML")
+  Container(files, "Fichiers", "Système de fichiers", "Workspaces DSL, règles YAML, rapports JSON/Markdown")
 
   System_Ext(structurizr, "Structurizr", "Validation et export JSON")
   System_Ext(opencode, "API OpenCode Go", "Analyse IA optionnelle")
@@ -213,10 +213,8 @@ interfaces ──► application ──► domain
 | `ArchitectureLoader` | Valider, exporter et charger un workspace en modèle interne | `StructurizrArchitectureLoader` + `JsonWorkspaceMapper` |
 | `RuleCatalogLoader` | Charger et valider le catalogue YAML | `YamlRuleCatalogLoader` + `RuleRegistry` |
 | `ArchitectureAnalysisProvider` | Produire une analyse qualitative à partir d'un contexte sûr | `OpenCodeGoArchitectureAnalysisProvider`, `MockArchitectureAnalysisProvider`, `DisabledArchitectureAnalysisProvider` |
-| `ReportWriter` | Écrire le rapport JSON | `JsonReportWriter` |
-| `ReportRenderer` | Produire le HTML | `JinjaHtmlReportRenderer` |
-| `Clock` | Fournir l'heure pour la traçabilité | `SystemClock` |
-| `IdGenerator` | Générer les identifiants de rapport | `UuidGenerator` |
+| `ReportRenderer` | Rendre un `ReportDocument` en JSON ou Markdown | `JsonReportRenderer`, `MarkdownReportRenderer` |
+| `ReportWriter` / `Clock` / `IdGenerator` | Écriture de fichiers et identifiants de rapport | Non implémentés en M6 ; persistance différée |
 
 ### Règles d'implémentation
 
@@ -294,14 +292,19 @@ WorkspaceLoader.load(target)
 ### 7.4 Rapport
 
 ```text
-EvaluationReport (M3) + ArchitectureAnalysisReport (M4)
-  → futur ReportAssembler (M6)
-  → JsonReportWriter
-  → JinjaHtmlReportRenderer
-  → fichiers dans le répertoire de rapports autorisé
+LoadedArchitecture | EvaluationReport (M3) | ArchitectureAnalysisReport (M4)
+  → ReportBuilder (références, aucune copie métier)
+  → ReportDocument
+  → ReportService + ReportRenderer injecté
+      → JsonReportRenderer     (schema_version 1.0)
+      → MarkdownReportRenderer (contenu échappé)
+  → stdout (CLI) ou réponse HTTP (REST)
 ```
 
-Les rapports M3 et M4 restent séparés au M4. Le JSON consolidé et le HTML dérivé sont prévus au M6. Le HTML sera auto-échappé.
+- Le reporting ne recharge ni ne réévalue l'architecture.
+- Les sections M3 (`deterministic_validation`) et M4 (`ai_analysis`) restent séparées.
+- Aucun fichier de rapport n'est écrit et aucune persistance n'est introduite.
+- Le HTML dérivé prévu par ADR-009 est différé ; ADR-012 retient Markdown pour le M6.
 
 ### 7.5 Mapping Structurizr → modèle interne
 
@@ -366,6 +369,25 @@ Client MCP (stdio)
 - `get_analysis_report` n'est pas exposé faute de persistance.
 - Les logs vont sur `stderr`, jamais sur `stdout` qui porte le protocole MCP.
 
+### 7.8 Flux REST et CLI
+
+```text
+Client HTTP / Terminal
+  → route REST ou commande CLI
+      → LoadArchitecture | EvaluateArchitecture | AnalyzeArchitecture
+          → rapport M3 et/ou M4 existant
+      → ReportService
+          → ReportBuilder (ReportDocument)
+          → JsonReportRenderer | MarkdownReportRenderer
+  → réponse HTTP ou stdout
+```
+
+- REST et CLI ne contiennent aucune règle métier.
+- `analyze` évalue M3 une seule fois, puis transmet ce rapport à M4.
+- M4 ne modifie jamais `EvaluationReport`, les findings ou le Quality Gate.
+- Un Gate `FAIL` reste un résultat métier (HTTP 200 / code CLI 1).
+- Les logs CLI vont sur `stderr` ; le rapport va sur `stdout`.
+
 ---
 
 ## 8. Sécurité
@@ -379,7 +401,7 @@ Client MCP (stdio)
 | Sortie Structurizr | Non fiable | Parsing strict, timeout, taille bornée |
 | Réponse OpenCode Go | Non fiable | JSON Pydantic strict, grounding, suppression des références inconnues |
 | Entrées REST/MCP | Non fiable | Pydantic strict, allowlist de chemins |
-| Rapports | Sensible | Pas de secrets, pas de chemins absolus, HTML échappé |
+| Rapports | Sensible | Pas de secrets, pas de chemins absolus, Markdown échappé ; aucun HTML brut |
 
 ### Contrôles
 
@@ -399,7 +421,9 @@ Client MCP (stdio)
 - Erreurs MCP traduites en `ToolError` avec un code stable et un message sûr ; exceptions inattendues masquées.
 - Aucun outil MCP d'écriture ni de persistance.
 - Logs MCP sur `stderr` ; `stdout` réservé au protocole stdio.
-- HTML auto-échappé.
+- Rapports Markdown échappés ; aucun HTML brut généré.
+- REST sans upload ni DSL inline ; corps limité par `GUARDIAN_MAX_REQUEST_BODY_BYTES`.
+- API locale liée à `127.0.0.1` ; port Docker publié sur `127.0.0.1` côté hôte.
 
 ---
 
@@ -413,11 +437,12 @@ Client MCP (stdio)
 - API, MCP et CLI lancés depuis le même environnement virtuel aux milestones concernés.
 - M4 : analyse IA désactivée par défaut ; mode mock sans clé et sans réseau ; mode OpenCode Go avec `OPENCODE_API_KEY`.
 - M5 : serveur MCP lancé en stdio par un client local (`python -m architecture_guardian.interfaces.mcp`) ; aucun port réseau.
+- M6 : API REST sur `127.0.0.1:8000` par défaut (`/api/v1/architectures/load|evaluate|analyze`) ; CLI `architecture-guardian`.
 - Aucune base de données.
 
 ### Docker
 
-Implémenté et testé aux M2/M3/M4/M5. L'image M5 intègre le serveur MCP et ses dépendances. Réutilisé par la CI au M7.
+Implémenté et testé aux M2/M3/M4/M5/M6. L'image M6 intègre le serveur MCP, la CLI et ses dépendances. Réutilisé par la CI au M8.
 
 - Image applicative basée sur `python:3.13-slim`.
 - JRE OpenJDK 21 ajouté à l'image.
@@ -427,17 +452,19 @@ Implémenté et testé aux M2/M3/M4/M5. L'image M5 intègre le serveur MCP et se
 - Volumes pour `architecture/`, `rules/` et `reports/`.
 - `docker-compose.yml` pour l'exécution locale.
 - Healthcheck Docker sur `GET /health`.
-- Serveur MCP lançable en stdio dans le conteneur : `docker run --rm -i architecture-guardian:m5 python -m architecture_guardian.interfaces.mcp`.
-- Taille observée au M5 : environ 1,1 Go (WAR, JRE et dépendances MCP inclus).
+- Serveur MCP lançable en stdio dans le conteneur : `docker run --rm -i architecture-guardian:m6 python -m architecture_guardian.interfaces.mcp`.
+- CLI lançable dans le conteneur : `docker run --rm architecture-guardian:m6 architecture-guardian evaluate workspace.dsl --format json`.
+- Port REST publié uniquement sur `127.0.0.1` côté hôte.
+- Taille observée au M6 : environ 1,1 Go (WAR, JRE, MCP et CLI inclus).
 
 ### CI/CD
 
 - Pipeline GitLab : build optionnel, lint, test, validate_architecture, analyze_architecture optionnel, generate_report.
 - Contrôles déterministes sans clé API.
 - Analyse IA uniquement si activée explicitement.
-- Artifacts : rapports JSON/HTML.
+- Artifacts : rapports JSON/Markdown.
 - Quality gate par défaut : `CRITICAL` ; `HIGH` configurable.
-- Validation locale préalable ; exécution GitLab dès qu'un runner est disponible.
+- Validation locale préalable ; exécution GitLab dès qu'un runner est disponible (M8).
 
 ---
 
@@ -475,7 +502,7 @@ Une nouvelle interface (par exemple un client web) doit appeler les cas d'utilis
 
 ## 11. Limites et hypothèses
 
-- Le socle M1 couvre la configuration, le logging, la gestion d'erreurs REST et le health check. Le M2 ajoute le chargement Structurizr et le modèle C4 interne. Le M3 ajoute le moteur de règles déterministe. Le M4 ajoute l'analyse qualitative optionnelle, le contexte sûr et le grounding. Le M5 ajoute le serveur MCP stdio. Aucune CLI définitive n'est encore implémentée.
+- Le socle M1 couvre la configuration, le logging, la gestion d'erreurs REST et le health check. Le M2 ajoute le chargement Structurizr et le modèle C4 interne. Le M3 ajoute le moteur de règles déterministe. Le M4 ajoute l'analyse qualitative optionnelle, le contexte sûr et le grounding. Le M5 ajoute le serveur MCP stdio. Le M6 ajoute l'API REST, la CLI `architecture-guardian` et le reporting JSON/Markdown.
 - Le MVP consomme le JSON officiel exporté par Structurizr. Les constructions C4 non mappées sont signalées par diagnostics, jamais inventées.
 - Les règles travaillent sur le modèle interne, jamais sur le DSL ou le JSON brut.
 - Les relations implicites Structurizr sont conservées mais exclues par défaut des règles métier.
@@ -491,8 +518,9 @@ Une nouvelle interface (par exemple un client web) doit appeler les cas d'utilis
 - L'API MCP v2 (`MCPServer`, `ToolAnnotations`, `structured_output`, stdio) est validée au M5 par un test client réel.
 - Le serveur MCP est limité au transport stdio ; aucun transport HTTP/SSE n'est exposé.
 - `get_analysis_report` n'est pas exposé faute de persistance.
-- `compare_architectures` n'est pas implémenté dans cette itération M5.
-- La disponibilité d'un runner GitLab reste à confirmer ; elle ne bloque pas M1-M6.
+- `compare_architectures` et `/compare` ne sont pas implémentés en M6.
+- L'API REST M6 n'a pas d'authentification ; elle est destinée à un usage local.
+- La disponibilité d'un runner GitLab reste à confirmer ; elle ne bloque pas M1-M7.
 
 ---
 
@@ -500,6 +528,9 @@ Une nouvelle interface (par exemple un client web) doit appeler les cas d'utilis
 
 - [Spécification MVP](../specifications/mvp.md)
 - [Documentation du serveur MCP](../mcp.md)
+- [Documentation REST](../rest-api.md)
+- [Documentation CLI](../cli.md)
+- [Documentation reporting](../reporting.md)
 - [Roadmap](../roadmap.md)
 - [ADR](../decisions/)
 - [CLAUDE.md](../../CLAUDE.md)

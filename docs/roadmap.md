@@ -1,6 +1,6 @@
 # Roadmap — Architecture Guardian
 
-> **Statut :** Milestones 0 à 5 réalisés. Le Milestone 5 (serveur MCP stdio) est implémenté et couvert par les tests. Le test live OpenCode Go n'a pas été exécuté faute de clé. Le Milestone 6 n'est pas démarré.
+> **Statut :** Milestones 0 à 6 réalisés. Le Milestone 6 (API REST, CLI et reporting JSON/Markdown) est implémenté et couvert par les tests. Le test live OpenCode Go n'a pas été exécuté faute de clé. Le Milestone 7 n'est pas démarré.
 > Chaque milestone doit être validé avant de passer au suivant. Claude Code ne doit pas anticiper un milestone ultérieur sans demande explicite.
 
 ---
@@ -252,46 +252,80 @@
 
 ### M6 — API REST, CLI et reporting
 
+**Statut :** réalisé et testé au M6. Validation utilisateur finale en attente.
+
 **Objectif :** fournir les interfaces complètes et les rapports.
 
 **Livrables :**
 
 - Endpoints :
-  - `POST /api/v1/architectures/validate`
+  - `POST /api/v1/architectures/load`
+  - `POST /api/v1/architectures/evaluate`
   - `POST /api/v1/architectures/analyze`
-  - `POST /api/v1/architectures/compare`
-  - `GET /api/v1/architectures/rules`
   - `GET /health` (canonique, déjà M1)
   - `GET /api/v1/health` (alias)
-- Schémas Pydantic, OpenAPI, gestion centralisée des erreurs.
-- CLI :
-  - `validate`
+- `?format=json|markdown` ; un Gate `FAIL` reste en HTTP 200.
+- Schémas Pydantic, OpenAPI, Problem Details avec code stable.
+- CLI `architecture-guardian` :
+  - `load`
+  - `evaluate`
   - `analyze`
-  - `report`
-  - `compare`
-  - `rules`
-- Rapport JSON canonique.
-- Rapport HTML auto-échappé.
-- Tests API, CLI et end-to-end.
+  - `analyze --no-ai`
+  - `--format markdown|json`
+- Reporting :
+  - `ReportDocument` commun REST/CLI ;
+  - JSON canonique `schema_version: "1.0"` ;
+  - Markdown lisible et échappé ;
+  - séparation stricte M3/M4.
+- Limite de taille du corps REST et publication Docker sur `127.0.0.1`.
+- Tests API, CLI, reporting et intégration avec le WAR réel.
 
 **Tests :**
 
 - Parcours complet conforme / non conforme.
 - Validation des entrées et refus des chemins interdits.
-- Rapport JSON conforme au schéma.
-- HTML sans secret et correctement échappé.
+- Rapport JSON conforme au schéma et tests de contrat.
+- Markdown sans secret, correctement échappé.
 - Mêmes résultats via REST, MCP et CLI.
+- Codes de sortie CLI 0/1/2/3.
+- Absence de double évaluation M3.
 
 **Critère de sortie :**
 
 - Les trois interfaces partagent les mêmes cas d'utilisation.
 - Les rapports sont générés et exploitables.
 - Aucun accès arbitraire au système de fichiers.
-- Documentation API et CLI à jour.
+- Documentation API, CLI et reporting à jour.
 
 ---
 
-### M7 — GitLab CI/CD
+### M7 — Interface Web Vue.js 3 + TypeScript
+
+**Objectif :** fournir une interface Web de consultation et de pilotage des analyses.
+
+**Livrables :**
+
+- Application Vue.js 3 + TypeScript.
+- Consommation de l'API REST M6.
+- Affichage des résultats M3 et M4 séparés.
+- Consultation du Quality Gate et des rapports.
+- Aucune duplication de logique métier dans le frontend.
+
+**Tests :**
+
+- Tests de composants et de services frontend.
+- Parcours conforme / non conforme.
+- Affichage des erreurs REST et des états M4 `SKIPPED`/`FAILED`.
+
+**Critère de sortie :**
+
+- L'interface consomme uniquement l'API REST.
+- M3 reste autoritaire ; M4 reste consultatif.
+- Aucun secret ou chemin absolu exposé.
+
+---
+
+### M8 — GitLab CI/CD
 
 **Objectif :** automatiser les contrôles et publier les rapports.
 
@@ -305,14 +339,14 @@
   - analyze_architecture (optionnel) ;
   - generate_report.
 - Image Docker épinglée ou installation reproductible de Structurizr.
-- Artifacts JSON/HTML.
+- Artifacts JSON/Markdown.
 - Quality gate : `CRITICAL` bloquant, `HIGH` configurable.
 - Analyse IA optionnelle via variable CI.
 - Documentation de la pipeline et des variables.
 
 **Tests :**
 
-- Pipeline locale ou simulation avec les scripts du projet.
+- Pipeline locale ou simulation avec la CLI du projet.
 - Exécution sans clé API pour les contrôles déterministes.
 - Vérification des artifacts.
 - Vérification de l'absence de secrets.
@@ -324,7 +358,32 @@
 - L'analyse IA n'est jamais obligatoire.
 - Les secrets sont masqués.
 
-**Dépendances :** runner/registry GitLab. En attendant, la validation locale reste la référence. La disponibilité du runner ne bloque ni M1 ni les milestones intermédiaires.
+**Dépendances :** runner/registry GitLab. En attendant, la validation locale reste la référence.
+
+---
+
+### M9 — Terraform et infrastructure AWS
+
+**Objectif :** décrire et provisionner l'infrastructure de déploiement.
+
+**Livrables :**
+
+- Modules Terraform.
+- Infrastructure AWS cible.
+- Documentation de déploiement et de configuration.
+- Aucun secret en clair dans le code ou l'état versionné.
+
+**Tests :**
+
+- `terraform validate` et `terraform plan`.
+- Revue de sécurité de la configuration.
+- Vérification de l'absence de secrets.
+
+**Critère de sortie :**
+
+- L'infrastructure est reproductible et documentée.
+- Les secrets sont fournis par un mécanisme dédié.
+- Aucune ressource n'est provisionnée sans validation explicite.
 
 ---
 
@@ -352,8 +411,8 @@ Ces évolutions ne doivent pas être anticipées par du code ou des dépendances
 | Prompt injection | Comportement inattendu | Données non fiables, nonce, aucun outil, sortie structurée |
 | Coût IA | Budget | IA opt-in, mock en test, un smoke test contrôlé |
 | Endpoint OpenCode Go / `response_format` non vérifiés | Intégration live incertaine | Test `live_ai` explicite ; URL configurable ; JSON + Pydantic strict par défaut |
-| Runner GitLab indisponible | M7 non exécutable | Validation locale, pipeline prête à brancher |
-| Docker daemon arrêté | M7 (CI) bloqué | Démarrer Docker Desktop ; image M2 déjà construite et testée |
+| Runner GitLab indisponible | M8 non exécutable | Validation locale, pipeline prête à brancher |
+| Docker daemon arrêté | M8 (CI) bloqué | Démarrer Docker Desktop ; image M2 déjà construite et testée |
 
 ---
 

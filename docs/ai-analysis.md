@@ -362,14 +362,13 @@ Tests hors réseau :
 - mesure exacte de `context_characters` et propagation provider / use case ;
 - diagnostics de troncature : `finish_reason=length`, usage, `reasoning_tokens`, longueurs de contenu et de raisonnement.
 
-Commandes exécutées au 2026-11-30 :
+Commandes exécutées au 2026-12-02 (incluant la non-régression M6) :
 
 ```text
-uv run pytest -m "not integration"   → 194 passed, 1 skipped
-uv run pytest                        → 205 passed, 2 skipped
+uv run pytest                        → 256 passed, 2 skipped
 uv run ruff check .                  → All checks passed
-uv run ruff format --check .         → 165 files already formatted
-uv run mypy src tests                → Success: no issues found in 140 source files
+uv run ruff format --check .         → 195 files already formatted
+uv run mypy src tests                → Success: no issues found in 170 source files
 ```
 
 Le test live OpenCode Go est ignoré faute de clé et d'activation explicite.

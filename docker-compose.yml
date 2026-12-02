@@ -5,7 +5,8 @@ services:
     image: architecture-guardian:local
     init: true
     ports:
-      - "8000:8000"
+      # Publish only on the host loopback: the API has no authentication in M6.
+      - "127.0.0.1:8000:8000"
     environment:
       GUARDIAN_ENVIRONMENT: development
       GUARDIAN_LOG_LEVEL: INFO

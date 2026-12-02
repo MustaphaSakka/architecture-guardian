@@ -74,7 +74,7 @@ Appliquer les règles suivantes dès la conception :
 
 - Aucun secret.
 - Aucun chemin absolu.
-- HTML auto-échappé.
+- Markdown échappé ; HTML auto-échappé s'il est généré ultérieurement.
 - JSON versionné.
 
 ### Mise en œuvre au M2

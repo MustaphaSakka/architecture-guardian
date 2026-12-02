@@ -5,16 +5,26 @@ from __future__ import annotations
 from fastapi import FastAPI
 
 from architecture_guardian.application.dto import ApplicationInfo
+from architecture_guardian.interfaces.rest.dependencies import RestServices
 from architecture_guardian.interfaces.rest.errors import register_exception_handlers
+from architecture_guardian.interfaces.rest.middleware import BodySizeLimitMiddleware
+from architecture_guardian.interfaces.rest.routes.architectures import (
+    router as architectures_router,
+)
 from architecture_guardian.interfaces.rest.routes.health import router as health_router
 
 _DESCRIPTION = (
-    "Architecture Guardian exposes deterministic architecture governance. "
-    "The M1 REST interface currently provides only the health check."
+    "Architecture Guardian exposes deterministic architecture governance and optional "
+    "qualitative analysis. M3 remains authoritative for compliance and the quality gate."
 )
 
 
-def create_rest_app(application_info: ApplicationInfo) -> FastAPI:
+def create_rest_app(
+    application_info: ApplicationInfo,
+    *,
+    services: RestServices | None = None,
+    max_request_body_bytes: int = 16_384,
+) -> FastAPI:
     """Create the REST application with its dependencies already assembled."""
     app = FastAPI(
         title=application_info.name,
@@ -22,6 +32,10 @@ def create_rest_app(application_info: ApplicationInfo) -> FastAPI:
         description=_DESCRIPTION,
     )
     app.state.application_info = application_info
+    if services is not None:
+        app.state.services = services
+        app.include_router(architectures_router)
+    app.add_middleware(BodySizeLimitMiddleware, max_body_bytes=max_request_body_bytes)
     app.include_router(health_router)
     register_exception_handlers(app)
     return app

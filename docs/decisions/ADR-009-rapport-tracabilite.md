@@ -1,9 +1,14 @@
 # ADR-009 — Rapport JSON canonique et HTML dérivé
 
-- **Statut :** Accepté
-- **Date :** 2026-11-29
+- **Statut :** Accepté — amendé par ADR-012 pour le M6
+- **Date :** 2026-11-29 (amendement M6 : 2026-12-02)
 - **Portée :** reporting et traçabilité
 - **Décideurs :** équipe Architecture Guardian
+
+> **Amendement M6 (ADR-012) :** le format lisible livré au M6 est **Markdown**, et non
+> HTML. Le JSON reste le format canonique et versionné par `schema_version`. Le HTML
+> dérivé reste une évolution possible, mais n'est pas implémenté en M6. Les sections
+> M3 et M4 restent strictement séparées.
 
 ---
 

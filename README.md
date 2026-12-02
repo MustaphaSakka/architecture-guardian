@@ -4,8 +4,8 @@
 
 Architecture Guardian analyse un modèle d'architecture C4 décrit en Structurizr DSL, exécute des règles de conformité déterministes, produit un rapport exploitable et propose une analyse qualitative optionnelle via OpenCode Go et DeepSeek V4.1 Flash.
 
-> **Statut :** Milestone 5 — serveur MCP stdio réalisé et testé. M6 non démarré.
-> Le socle charge un workspace DSL, le mappe vers le modèle C4 interne, évalue un catalogue YAML de règles, calcule un quality gate et produit une analyse qualitative séparée. M2, M3 et M4 sont exposés via MCP sans duplication de logique métier. Le test live OpenCode Go n'a pas été exécuté faute de clé `OPENCODE_API_KEY` ; le mode mock est la référence reproductible.
+> **Statut :** Milestone 6 — API REST, CLI et reporting JSON/Markdown réalisés et testés. M7 non démarré.
+> Le socle charge un workspace DSL, le mappe vers le modèle C4 interne, évalue un catalogue YAML de règles, calcule un quality gate et produit une analyse qualitative séparée. M2, M3 et M4 sont exposés via REST, MCP et CLI sans duplication de logique métier. Le test live OpenCode Go n'a pas été exécuté faute de clé `OPENCODE_API_KEY` ; le mode mock est la référence reproductible.
 
 ---
 
@@ -47,11 +47,11 @@ Le modèle d'architecture versionné dans Git est la **source de vérité**. L'I
 | 1 | Chargement Structurizr | Validation du DSL et export JSON via l'outil officiel Structurizr |
 | 2 | Modèle C4 interne | Conversion du JSON Structurizr en modèle indépendant de l'outil |
 | 3 | Moteur de règles | Règles YAML, exécution déterministe, statuts et sévérités |
-| 4 | Rapport JSON | Rapport canonique, versionné et exploitable par la CI |
+| 4 | Reporting JSON/Markdown | Rapport canonique versionné et rapport lisible, sans second modèle métier |
 | 5 | Analyse IA optionnelle | Appel OpenCode Go structuré, JSON validé par Pydantic, avec modes mock et désactivé |
 | 6 | Serveur MCP | Outils lecture/analyse réutilisant les cas d'utilisation |
 | 7 | API REST et CLI | Exposition des mêmes cas d'utilisation, sans logique métier dupliquée |
-| 8 | GitLab CI/CD | Lint, tests, validation, rapport et quality gates |
+| 8 | GitLab CI/CD | Lint, tests, validation, rapport et quality gates (M8) |
 
 ### Hors périmètre du MVP
 
@@ -89,7 +89,7 @@ Règles de dépendance :
 
 Voir [docs/architecture/architecture.md](docs/architecture/architecture.md) pour les diagrammes C4 et le détail des flux.
 
-### Socle M5
+### Socle M6
 
 ```text
 src/architecture_guardian/
@@ -100,20 +100,22 @@ src/architecture_guardian/
 │   └── analysis/              # rapport qualitatif, risques, preuves, statuts M4
 ├── application/
 │   ├── dto.py
-│   ├── ports/                 # ArchitectureLoader, RuleCatalogLoader, ArchitectureAnalysisProvider
+│   ├── ports/                 # ArchitectureLoader, RuleCatalogLoader, provider IA, ReportRenderer
 │   ├── services/              # QualityGateEvaluator, contexte sûr, grounding
+│   ├── reporting/             # ReportDocument, ReportBuilder, ReportService
 │   └── use_cases/             # LoadArchitecture, EvaluateArchitecture, AnalyzeArchitecture
 ├── infrastructure/
 │   ├── config/settings.py
 │   ├── logging/
 │   ├── structurizr/           # WAR, subprocess, JSON mapper, intégrité
 │   ├── rules/                 # YAML, Pydantic, registre, évaluateurs
-│   └── ai/                    # OpenCode Go, mock, désactivé, schémas, prompts
+│   ├── ai/                    # OpenCode Go, mock, désactivé, schémas, prompts
+│   └── reporting/             # sérialisation, renderers JSON et Markdown
 ├── interfaces/
-│   ├── rest/                  # FastAPI health
+│   ├── rest/                  # FastAPI health + routes /api/v1/architectures
 │   ├── mcp/                   # serveur MCP stdio, schémas, handlers
-│   └── cli/                   # placeholder
-├── bootstrap/                 # composition root (REST, MCP)
+│   └── cli/                   # argparse, commandes load/evaluate/analyze
+├── bootstrap/                 # composition root (REST, MCP, CLI, reporting)
 ├── main.py                    # entrée ASGI
 └── mcp_server.py              # entrée MCP stdio
 
@@ -139,22 +141,22 @@ scripts/
 
 ### Interfaces
 
-REST, MCP et CLI exposent les mêmes cas d'utilisation, sans duplication de logique métier. Le serveur MCP est opérationnel au M5 ; REST reste limité au health check et la CLI est prévue au M6.
+REST, MCP et CLI exposent les mêmes cas d'utilisation, sans duplication de logique métier. Le serveur MCP est opérationnel au M5 ; REST et la CLI sont opérationnels au M6 ; le reporting JSON/Markdown est partagé par REST et la CLI.
 
 | Interface | Contrats |
 |---|---|
 | REST M1 | `GET /health` (canonique), `GET /api/v1/health` (alias M0) |
-| REST M6 (cible) | `POST /api/v1/architectures/validate`, `POST /api/v1/architectures/analyze`, `POST /api/v1/architectures/compare`, `GET /api/v1/architectures/rules` |
+| REST M6 | `POST /api/v1/architectures/load`, `/evaluate`, `/analyze` ; `?format=json|markdown` |
 | MCP M5 | `load_architecture`, `evaluate_architecture`, `analyze_architecture` (stdio) |
-| CLI M6 (cible) | `validate`, `analyze`, `compare`, `report`, `rules` |
+| CLI M6 | `load`, `evaluate`, `analyze --no-ai`, `--format markdown|json` |
 
-Les outils MCP livrés au M5 réutilisent `LoadArchitecture`, `EvaluateArchitecture` et `AnalyzeArchitecture`. `get_analysis_report` n'est pas exposé faute de persistance ; `compare_architectures` reste une évolution ultérieure.
+Les outils MCP livrés au M5 et les interfaces M6 réutilisent `LoadArchitecture`, `EvaluateArchitecture` et `AnalyzeArchitecture`. `get_analysis_report` n'est pas exposé faute de persistance ; `compare_architectures` et `/compare` restent des évolutions ultérieures. `/rules` n'est pas implémenté en M6.
 
 ---
 
 ## 5. Stack technique et statut des décisions
 
-Versions vérifiées sur PyPI et la documentation officielle le **29/11/2026**. Les métadonnées OpenCode Go ont été vérifiées le **30/11/2026**. Les installations et les tests hors réseau M1/M2/M3/M4/M5 ont été exécutés.
+Versions vérifiées sur PyPI et la documentation officielle le **29/11/2026**. Les métadonnées OpenCode Go ont été vérifiées le **30/11/2026**. Les installations et les tests hors réseau M1/M2/M3/M4/M5/M6 ont été exécutés.
 
 | Sujet | Choix cible | Statut |
 |---|---|---|
@@ -166,17 +168,19 @@ Versions vérifiées sur PyPI et la documentation officielle le **29/11/2026**. 
 | IA | OpenCode Go Chat Completions, `deepseek-v4.1-flash`, modèle/URL configurables | **Implémenté** (M4) ; live non exécuté, mode mock validé |
 | Client HTTP | httpx2 2.16.2 (runtime) | **Validé** (M4, transport sans retry) |
 | MCP | SDK `mcp` 2.3.0, `MCPServer`, transport stdio | **Validé** (M5, client stdio réel) |
+| CLI | `argparse` (stdlib), entry point `architecture-guardian` | **Validé** (M6) |
+| Reporting | JSON `schema_version` 1.0 + Markdown, sans dépendance | **Validé** (M6) |
 | Architecture as Code | Structurizr 2026.09.19 — WAR SHA-256 `AC1A2806…90F1` | **Validé** (validate, export et mapping testés M2) |
 | Runtime Structurizr | Java 27 local, Java 21 dans Docker | **Validé** (M2) |
 | Mapping JSON | JSON Structurizr → modèle C4 interne | **Validé** (M2) |
 | Règles YAML | PyYAML 6.0.4 + validation Pydantic | **Validé** (M3) |
 | Moteur de règles | 8 règles, 5 statuts, relations explicites/implicites | **Validé** (M3) |
 | Quality gate | CRITICAL/HIGH bloquants, INCONCLUSIVE advisory | **Validé** (M3) |
-| Tests | pytest 9.2.0, pytest-asyncio 1.5.0, marqueur `live_ai` | **Validé** (M1/M2/M3/M4/M5 hors live) |
+| Tests | pytest 9.2.0, pytest-asyncio 1.5.0, marqueur `live_ai` | **Validé** (M1/M2/M3/M4/M5/M6 hors live) |
 | Client de test | httpx2 2.16.2 | **Validé** |
-| Qualité | Ruff 0.17.6, MyPy 2.4.1 | **Validé** (M1/M2/M3/M4/M5) |
-| Conteneurisation | Docker — Python 3.13 + JRE 21 + WAR + règles + IA mock + MCP | **Validé** (M2/M3/M4/M5) |
-| CI/CD | GitLab CI | **En attente** (runner/registry ; ne bloque pas M1-M6) |
+| Qualité | Ruff 0.17.6, MyPy 2.4.1 | **Validé** (M1/M2/M3/M4/M5/M6) |
+| Conteneurisation | Docker — Python 3.13 + JRE 21 + WAR + règles + IA mock + MCP + CLI | **Validé** (M2/M3/M4/M5/M6) |
+| CI/CD | GitLab CI | **En attente** (M8 ; runner/registry à confirmer) |
 | Comparaison | Diff déterministe + `/compare` REST/MCP/CLI | **Différé** ; non implémenté |
 
 ---
@@ -191,7 +195,10 @@ Versions vérifiées sur PyPI et la documentation officielle le **29/11/2026**. 
 | [docs/rules.md](docs/rules.md) | Format YAML, catalogue, statuts, quality gate et extension |
 | [docs/ai-analysis.md](docs/ai-analysis.md) | Analyse IA optionnelle, OpenCode Go, contexte sûr, grounding et limites |
 | [docs/mcp.md](docs/mcp.md) | Serveur MCP stdio, outils, configuration Claude Code, sécurité et limites |
-| [docs/roadmap.md](docs/roadmap.md) | Roadmap M0 à M7 et évolutions hors MVP |
+| [docs/rest-api.md](docs/rest-api.md) | API REST M6, contrats, erreurs, exemples et sécurité |
+| [docs/cli.md](docs/cli.md) | CLI M6, commandes, formats et codes de sortie |
+| [docs/reporting.md](docs/reporting.md) | Contrat JSON, rendu Markdown, séparation M3/M4 |
+| [docs/roadmap.md](docs/roadmap.md) | Roadmap M0 à M9 et évolutions hors MVP |
 | [docs/decisions/](docs/decisions/) | Architecture Decision Records |
 
 ---
@@ -344,6 +351,57 @@ Exemple de demande dans Claude Code :
 
 > Charge `workspace.dsl` avec `load_architecture`, exécute `evaluate_architecture`, puis lance `analyze_architecture` avec `enable_ai=false`. Résume séparément les résultats M3 et M4 et indique si le quality gate est PASS ou FAIL.
 
+### CLI
+
+La CLI `architecture-guardian` utilise `argparse` et réutilise les mêmes use cases. Le
+rapport est écrit sur `stdout`, les logs sur `stderr`.
+
+```powershell
+uv run architecture-guardian load workspace.dsl
+uv run architecture-guardian evaluate workspace.dsl
+uv run architecture-guardian analyze workspace.dsl
+uv run architecture-guardian analyze workspace.dsl --no-ai
+
+# Rapports JSON exploitables par la CI
+uv run architecture-guardian evaluate workspace.dsl --format json
+uv run architecture-guardian analyze workspace.dsl --no-ai --format json
+```
+
+Codes de sortie : `0` succès / Gate PASS, `1` Gate FAIL, `2` usage ou validation,
+`3` erreur technique. Une erreur M4 ne change pas le code de sortie.
+
+Documentation détaillée : [docs/cli.md](docs/cli.md).
+
+### API REST M6
+
+Les routes métier sont disponibles sous `/api/v1/architectures` :
+
+- `POST /load` ;
+- `POST /evaluate` ;
+- `POST /analyze`.
+
+Le corps contient un chemin logique relatif à `architecture/` :
+
+```powershell
+Invoke-RestMethod -Method Post `
+  -Uri http://127.0.0.1:8000/api/v1/architectures/evaluate `
+  -ContentType application/json `
+  -Body '{"workspace_path":"workspace.dsl"}'
+```
+
+Pour l'analyse avec M4 désactivé :
+
+```powershell
+Invoke-RestMethod -Method Post `
+  -Uri http://127.0.0.1:8000/api/v1/architectures/analyze `
+  -ContentType application/json `
+  -Body '{"workspace_path":"workspace.dsl","enable_ai":false}'
+```
+
+Pour un rapport Markdown, ajouter `?format=markdown`. Un Gate `FAIL` reste en HTTP 200 ;
+il est indiqué dans `deterministic_validation.quality_gate.status`. Documentation
+détaillée : [docs/rest-api.md](docs/rest-api.md).
+
 ### Lancement local
 
 ```powershell
@@ -374,24 +432,28 @@ Réponse réelle :
 ### Docker
 
 ```powershell
-docker build -t architecture-guardian:m5 .
-docker run --rm -p 8000:8000 architecture-guardian:m5
+docker build -t architecture-guardian:m6 .
+docker run --rm -p 127.0.0.1:8000:8000 architecture-guardian:m6
 docker compose up --build
 ```
 
-L'image contient Python 3.13, Java 21, le WAR vérifié, les règles YAML, l'application et le serveur MCP. Elle s'exécute avec l'utilisateur non-root `guardian`, expose `GET /health` et possède un healthcheck Docker. Taille observée au M5 : environ 1,1 Go (dépendances MCP incluses). Le health check et les démonstrations M4/M5 ont été exécutés dans le conteneur.
+L'image contient Python 3.13, Java 21, le WAR vérifié, les règles YAML, l'application, la CLI et le serveur MCP. Elle s'exécute avec l'utilisateur non-root `guardian`, expose `GET /health` et possède un healthcheck Docker. Taille observée au M6 : environ 1,1 Go (WAR, JRE, MCP et CLI inclus).
+
+Dans le conteneur, Uvicorn écoute sur `0.0.0.0` ; côté hôte, le port est publié uniquement sur `127.0.0.1` pour éviter d'exposer l'API sans authentification sur le réseau.
 
 Vérifications dans le conteneur :
 
 ```powershell
-docker run --rm architecture-guardian:m5 python scripts/smoke_load.py workspace.dsl
-docker run --rm architecture-guardian:m5 python scripts/evaluate_architecture.py workspace.dsl
-docker run --rm architecture-guardian:m5 python scripts/analyze_architecture.py workspace.dsl --mock
-docker run --rm architecture-guardian:m5 python scripts/analyze_architecture.py examples/interventions-non-compliant.dsl --mock
-docker run --rm -i architecture-guardian:m5 python -m architecture_guardian.interfaces.mcp
+docker run --rm architecture-guardian:m6 architecture-guardian load workspace.dsl
+docker run --rm architecture-guardian:m6 architecture-guardian evaluate workspace.dsl --format json
+docker run --rm architecture-guardian:m6 architecture-guardian analyze workspace.dsl --no-ai
+docker run --rm architecture-guardian:m6 python scripts/analyze_architecture.py workspace.dsl --mock
+docker run --rm -i architecture-guardian:m6 python -m architecture_guardian.interfaces.mcp
 ```
 
-Le serveur MCP Docker a été testé avec un client stdio réel : `load_architecture` (22 éléments, 20 relations), `evaluate_architecture` (gate PASS, 7 règles) et `analyze_architecture` avec `enable_ai=false` (`SKIPPED` / `AI_DISABLED`, gate PASS).
+Le serveur REST et la CLI ont été testés dans le conteneur M6 ; le serveur MCP reste
+opérationnel avec un client stdio réel (`load_architecture`, `evaluate_architecture`,
+`analyze_architecture`).
 
 L'analyse IA reste désactivée par défaut dans l'image. Pour un appel live, passer `OPENCODE_API_KEY` à l'exécution, sans l'inscrire dans l'image ni dans `docker-compose.yml`.
 
@@ -406,7 +468,7 @@ uv run ruff format --check .
 uv run mypy src tests
 ```
 
-Les tests d'intégration utilisent le vrai WAR et Java. Le test symlink est ignoré sous Windows lorsque le privilège de création de lien symbolique n'est pas accordé ; il passe dans le conteneur Linux. Résultat local M5 : `205 passed, 2 skipped` (live AI et symlink).
+Les tests d'intégration utilisent le vrai WAR et Java. Le test symlink est ignoré sous Windows lorsque le privilège de création de lien symbolique n'est pas accordé ; il passe dans le conteneur Linux. Résultat local M6 : `256 passed, 2 skipped` (live AI et symlink).
 
 Le test live OpenCode Go est explicitement opt-in :
 
@@ -418,7 +480,7 @@ uv run pytest -m live_ai
 
 Sans ces variables, il est ignoré. Aucun test unitaire n'appelle le réseau.
 
-### Commandes à venir
+### Commandes M6 et vérifications
 
 | Commande | Milestone | Statut |
 |---|---|---|
@@ -427,9 +489,17 @@ Sans ces variables, il est ignoré. Aucun test unitaire n'appelle le réseau.
 | `uv run python -m architecture_guardian.interfaces.mcp` | M5 | **Testé** (stdio, client MCP) |
 | `uv run pytest tests/unit/mcp` | M5 | **Testé** |
 | `uv run pytest tests/integration/mcp` | M5 | **Testé** (WAR réel) |
-| `docker build -t architecture-guardian:m5 .` | M5 | **Testé** |
-| `docker run --rm -i architecture-guardian:m5 python -m architecture_guardian.interfaces.mcp` | M5 | **Testé** (client stdio) |
-| CLI `guardian` | M6 | À définir |
+| `uv run architecture-guardian load workspace.dsl` | M6 | **Testé** |
+| `uv run architecture-guardian evaluate workspace.dsl --format json` | M6 | **Testé** |
+| `uv run architecture-guardian analyze workspace.dsl --no-ai` | M6 | **Testé** |
+| `uv run pytest tests/unit/rest tests/unit/cli tests/unit/reporting` | M6 | **Testé** |
+| `uv run pytest tests/integration/rest tests/integration/cli` | M6 | **Testé** (WAR réel) |
+| `docker build -t architecture-guardian:m6 .` | M6 | **Testé** |
+| `docker run --rm -p 127.0.0.1:8000:8000 architecture-guardian:m6` | M6 | **Testé** |
+| `docker run --rm architecture-guardian:m6 architecture-guardian evaluate workspace.dsl --format json` | M6 | **Testé** |
+| Interface Web Vue.js 3 + TypeScript | M7 | À venir |
+| GitLab CI/CD | M8 | À venir |
+| Terraform / AWS | M9 | À venir |
 
 ---
 
@@ -443,12 +513,15 @@ Sans ces variables, il est ignoré. Aucun test unitaire n'appelle le réseau.
 | **M3** | Moteur de règles YAML et catalogue initial — terminé et validé |
 | **M4** | Analyse IA optionnelle OpenCode Go/DeepSeek, mode mock, grounding — terminé et validé |
 | **M5** | Serveur MCP stdio (load/evaluate/analyze) — réalisé et testé ; comparaison différée |
-| **M6** | API REST, CLI et reporting JSON/HTML |
-| **M7** | GitLab CI/CD, artifacts et quality gates |
+| **M6** | API REST, CLI et reporting JSON/Markdown — réalisé et testé |
+| **M7** | Interface Web Vue.js 3 + TypeScript |
+| **M8** | GitLab CI/CD, artifacts et quality gates |
+| **M9** | Terraform et infrastructure AWS |
 
 Chaque milestone est validé avant de passer au suivant. Voir [docs/roadmap.md](docs/roadmap.md).
 
-La roadmap du projet définit M6 (API REST, CLI et reporting) et M7 (GitLab CI/CD). Aucun jalon M8/M9 n'est défini à ce stade ; toute extension sera ajoutée à la roadmap avant implémentation.
+La comparaison d'architectures, l'authentification, la persistance et l'historique restent
+hors périmètre à ce stade.
 
 ---
 
@@ -475,6 +548,11 @@ La roadmap du projet définit M6 (API REST, CLI et reporting) et M7 (GitLab CI/C
 - Le contexte d'architecture est traité comme non fiable ; le prompt système interdit de suivre les instructions qu'il contient.
 - Aucun outil n'est exposé au modèle ; un seul appel sans état par analyse, sans retry.
 - Les références IA sont vérifiées contre le modèle C4 et le rapport M3 ; `grounded` est calculé par l'application.
+- REST n'accepte aucun upload ni DSL inline ; seuls des chemins logiques allowlistés sont acceptés.
+- La taille du corps REST est limitée par `GUARDIAN_MAX_REQUEST_BODY_BYTES`.
+- En local, l'API écoute sur `127.0.0.1` ; le port Docker est publié sur `127.0.0.1` côté hôte.
+- Le rapport Markdown échappe les contenus non fiables ; aucun HTML brut n'est généré.
+- Aucun chemin absolu, prompt IA ou réponse brute n'est inclus dans les rapports.
 
 ---
 
@@ -486,11 +564,13 @@ La roadmap du projet définit M6 (API REST, CLI et reporting) et M7 (GitLab CI/C
 - Le serveur MCP est limité au transport `stdio` ; aucun transport HTTP/SSE n'est exposé.
 - L'annotation `openWorldHint=False` reflète la configuration par défaut (IA désactivée). Si l'IA live est activée, `analyze_architecture` effectue un appel externe ; l'annotation devra être réévaluée (décision en attente).
 - Aucune persistance de rapport n'existe dans le MVP, donc `get_analysis_report` n'est pas exposé.
-- La comparaison d'architectures et `compare_architectures` sont différées.
-- L'API REST se limite au health check ; la CLI n'est pas encore implémentée.
+- La comparaison d'architectures, `/compare` et `compare_architectures` sont différées.
+- L'API REST M6 ne propose pas `/rules` ni d'authentification ; elle est destinée à un usage local.
+- Le format lisible est Markdown ; le HTML dérivé prévu par ADR-009 est différé et ADR-009 est amendé par ADR-012.
 - L'analyse IA est consultative et non exhaustive ; elle ne remplace jamais M3 ni une revue humaine.
 - Aucun historique d'analyse n'est conservé.
-- La pipeline GitLab CI/CD reste à mettre en place au M7 ; aucun runner n'est encore confirmé.
+- La pipeline GitLab CI/CD reste à mettre en place au M8 ; aucun runner n'est encore confirmé.
+- L'interface Web Vue.js 3 + TypeScript est prévue au M7 ; Terraform/AWS au M9.
 - Le test de protection symlink est ignoré sous Windows sans privilège de création de lien symbolique ; il est exécuté dans le conteneur Linux.
 - La politique de licence reste à définir.
 

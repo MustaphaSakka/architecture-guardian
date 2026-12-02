@@ -63,6 +63,7 @@ class Settings(BaseSettings):
     structurizr_timeout_seconds: float = Field(default=60.0, gt=0)
     max_dsl_bytes: int = Field(default=1_000_000, gt=0)
     max_export_json_bytes: int = Field(default=10_000_000, gt=0)
+    max_request_body_bytes: int = Field(default=16_384, gt=0)
 
     ai_enabled: bool = False
     ai_provider: AiProvider = "opencode_go"

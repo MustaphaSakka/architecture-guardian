@@ -1,6 +1,6 @@
 # Spécification du MVP — Architecture Guardian
 
-> **Statut :** spécification de cadrage du Milestone 0, mise à jour après le M5. Les Milestones 1 à 5 sont réalisés ; le M5 fournit le serveur MCP stdio et est couvert par les tests. Le test live OpenCode Go n'a pas été exécuté faute de clé. Le Milestone 6 n'est pas démarré.
+> **Statut :** spécification de cadrage du Milestone 0, mise à jour après le M6. Les Milestones 1 à 6 sont réalisés ; le M5 fournit le serveur MCP stdio, le M6 fournit l'API REST, la CLI et le reporting JSON/Markdown. Le test live OpenCode Go n'a pas été exécuté faute de clé. Le Milestone 7 n'est pas démarré.
 > Les choix techniques sont marqués selon leur statut : **Validé**, **Validé sous réserve**, **À vérifier**, **En attente de décision**.
 
 ---
@@ -13,9 +13,9 @@ Le MVP doit permettre à un architecte de :
 2. valider sa structure ;
 3. convertir le modèle en représentation C4 interne ;
 4. exécuter des règles de conformité déterministes ;
-5. produire un rapport JSON et HTML ;
+5. produire un rapport JSON et Markdown ;
 6. obtenir une analyse qualitative optionnelle via OpenCode Go et DeepSeek V4.1 Flash ;
-7. comparer deux modèles de manière déterministe ;
+7. comparer deux modèles de manière déterministe (différé) ;
 8. utiliser les mêmes fonctionnalités via REST, MCP et CLI ;
 9. exécuter les contrôles dans GitLab CI/CD.
 
@@ -113,18 +113,28 @@ Le MVP doit permettre à un architecte de :
 
 ### F6 — API REST
 
-- Endpoints Pydantic, OpenAPI, erreurs centralisées.
+- Endpoints :
+  - `POST /api/v1/architectures/load`
+  - `POST /api/v1/architectures/evaluate`
+  - `POST /api/v1/architectures/analyze`
+- Pydantic, OpenAPI, erreurs centralisées `application/problem+json` avec code stable.
 - Validation stricte des entrées.
 - Aucune logique métier dans les routers.
-- Refus des chemins non autorisés.
-- Réponses cohérentes et traçables.
+- Refus des chemins non autorisés par le résolveur M2.
+- Réponses cohérentes et traçables, JSON ou Markdown.
+
+**Statut :** implémenté et testé au M6. Voir [docs/rest-api.md](../rest-api.md).
 
 ### F7 — CLI et reporting
 
-- Commandes : `validate`, `analyze`, `report`, `compare`, `rules`.
-- Rapport JSON canonique.
-- Rapport HTML dérivé, auto-échappé, sans ressource externe.
-- Codes de sortie adaptés à la CI.
+- Commandes : `load`, `evaluate`, `analyze`, `analyze --no-ai`.
+- `--format markdown|json`, Markdown par défaut.
+- Rapport JSON canonique `schema_version: "1.0"`.
+- Rapport Markdown lisible et échappé.
+- Codes de sortie : `0` succès/PASS, `1` Gate FAIL, `2` usage/validation, `3` erreur technique.
+- Rapport sur `stdout`, logs sur `stderr`.
+
+**Statut :** implémenté et testé au M6. Voir [docs/cli.md](../cli.md) et [docs/reporting.md](../reporting.md).
 
 ### F8 — Comparaison déterministe
 
@@ -142,7 +152,7 @@ Le MVP doit permettre à un architecte de :
 
 - Lint, tests, validation, rapport.
 - Analyse IA optionnelle.
-- Artifacts JSON/HTML.
+- Artifacts JSON/Markdown.
 - Quality gate.
 - Aucun secret dans les logs ou artifacts.
 - Validation locale possible avant l'intégration distante.
@@ -446,7 +456,7 @@ Un renommage avec identifiant stable est donc une **modification**, pas une supp
 - Aucune similarité sémantique, aucun embeddings, aucune IA.
 - Les identifiants Structurizr internes peuvent être régénérés ; la convention `architecture.id` est recommandée pour les modèles comparés de manière récurrente.
 
-**Statut :** stratégie de correspondance **conçue** ; implémentation et tests **différés** après le M5.
+**Statut :** stratégie de correspondance **conçue** ; implémentation et tests **différés** après le M6.
 
 ---
 
@@ -456,57 +466,35 @@ Un renommage avec identifiant stable est donc une **modification**, pas une supp
 
 | Méthode | Chemin | Rôle |
 |---|---|---|
-| POST | `/api/v1/architectures/validate` | Validation Structurizr + règles |
-| POST | `/api/v1/architectures/analyze` | Validation + analyse IA optionnelle |
-| POST | `/api/v1/architectures/compare` | Comparaison déterministe, même cas d'utilisation que MCP et CLI |
-| GET | `/api/v1/architectures/rules` | Catalogue des règles |
+| POST | `/api/v1/architectures/load` | Chargement et validation Structurizr |
+| POST | `/api/v1/architectures/evaluate` | Évaluation déterministe M3 + Quality Gate |
+| POST | `/api/v1/architectures/analyze` | M3 + analyse IA optionnelle M4 |
 | GET | `/health` | Santé applicative — endpoint canonique M1 |
 | GET | `/api/v1/health` | Alias du contrat M0, même handler |
 
-### Entrée de validation / analyse
+`?format=json` (défaut) ou `?format=markdown`. Un Gate `FAIL` reste en HTTP 200.
+
+### Entrée de chargement / évaluation
 
 ```json
 {
-  "workspace": {
-    "type": "reference",
-    "path": "examples/interventions-compliant.dsl"
-  },
-  "ruleset": "default",
-  "include_ai": false
+  "workspace_path": "workspace.dsl"
 }
 ```
 
-Ou :
+### Entrée d'analyse
 
 ```json
 {
-  "workspace": {
-    "type": "inline",
-    "content": "workspace { ... }"
-  }
+  "workspace_path": "workspace.dsl",
+  "enable_ai": false
 }
 ```
 
-- `path` est relatif à une racine allowlistée.
-- `include_ai` est ignoré pour `/validate`.
-- `/analyze` retourne aussi le rapport déterministe si l'IA échoue.
-
-### Entrée de comparaison
-
-```json
-{
-  "base": {
-    "type": "reference",
-    "path": "examples/interventions-v1.dsl"
-  },
-  "target": {
-    "type": "reference",
-    "path": "examples/interventions-v2.dsl"
-  }
-}
-```
-
-`/compare`, `compare_architectures` et `guardian compare` utilisent le même cas d'utilisation et la même stratégie d'identité décrite en section 8.
+- `workspace_path` est relatif à `GUARDIAN_WORKSPACE_ROOT`.
+- Aucun upload ni DSL inline en M6.
+- `/analyze` retourne aussi le rapport déterministe si l'IA échoue ou est désactivée.
+- `/compare` et `/rules` ne sont pas implémentés en M6.
 
 ### Erreurs
 
@@ -514,16 +502,20 @@ Format `application/problem+json` :
 
 ```json
 {
-  "type": "https://architecture-guardian/errors/PATH_NOT_ALLOWED",
-  "title": "Chemin non autorisé",
+  "type": "https://architecture-guardian/errors/workspace-path-not-allowed",
+  "title": "Forbidden",
   "status": 403,
-  "detail": "Le chemin demandé n'est pas dans une racine autorisée.",
-  "instance": "/api/v1/architectures/validate",
-  "analysis_id": "..."
+  "detail": "Workspace path is outside the allowed workspace root.",
+  "instance": "/api/v1/architectures/load",
+  "code": "WORKSPACE_PATH_NOT_ALLOWED",
+  "errors": null
 }
 ```
 
-Codes stables : `INVALID_WORKSPACE`, `WORKSPACE_NOT_FOUND`, `PATH_NOT_ALLOWED`, `STRUCTURIZR_ERROR`, `RULE_CONFIGURATION_ERROR`, `AI_UNAVAILABLE`, `AI_FAILED`.
+Codes stables : `WORKSPACE_NOT_FOUND`, `WORKSPACE_PATH_NOT_ALLOWED`,
+`WORKSPACE_EXTENSION_NOT_ALLOWED`, `WORKSPACE_TOO_LARGE`, `DSL_VALIDATION_FAILED`,
+`JAVA_NOT_FOUND`, `STRUCTURIZR_*`, `RULE_CATALOG_*`, `REQUEST_VALIDATION_FAILED`,
+`INTERNAL_ERROR`.
 
 ---
 
@@ -551,27 +543,25 @@ Codes stables : `INVALID_WORKSPACE`, `WORKSPACE_NOT_FOUND`, `PATH_NOT_ALLOWED`, 
 
 Sections obligatoires :
 
-1. `schema_version`
-2. `report_id`
-3. `generated_at`
-4. `application`
-5. `architecture` : nom, description, hash, éléments, relations, vues
-6. `structurizr_validation` : statut, version, erreurs éventuelles
-7. `deterministic_validation` : résultats, synthèse, quality policy
-8. `ai_analysis` : statut, modèle, analyse, grounding warnings
-9. `comparison` : optionnel
-10. `recommendations`
-11. `synthesis`
-12. `metadata` : versions, durée, analyse_id
+1. `schema_version` (`"1.0"`)
+2. `generated_at`
+3. `application`
+4. `analysis_type` : `load`, `evaluate` ou `analyze`
+5. `architecture` : identité, description, chemin logique, compteurs, types, vues
+6. `structurizr_version`
+7. `mapping_diagnostics`
+8. `deterministic_validation` : statut global, Quality Gate, synthèse, résultats, findings, recommandations, règles désactivées
+9. `ai_analysis` : statut, modèle, analyse, grounding warnings, ou `null`
 
 ### Règles de contenu
 
 - Séparation explicite entre `deterministic_validation` et `ai_analysis`.
 - Aucun secret.
-- Aucun chemin absolu.
+- Aucun chemin absolu : seul le chemin logique `source_path` est inclus.
 - Aucune clé API.
 - Les références non ancrées de l'IA sont signalées.
-- Le HTML est dérivé du JSON et auto-échappé.
+- Le format lisible est Markdown, échappé ; le HTML est différé (ADR-009 amendé par ADR-012).
+- Aucune persistance, aucun `report_id` ni `analysis_id` en M6.
 
 ---
 
@@ -593,21 +583,24 @@ Sections obligatoires :
 | Client HTTP IA | `httpx2` 2.16.2 | **Implémenté** | Transport async, timeout, sans retry |
 | Sortie structurée | JSON + Pydantic strict ; `response_format` optionnel | **Implémenté** | JSON Schema non supposé ; test live `response_format` à faire |
 | MCP SDK | `mcp` 2.3.0, `MCPServer`, stdio | **Validé** | API v2, `ToolAnnotations`, `ToolError` et client stdio testés au M5 |
+| CLI | `argparse`, entry point `architecture-guardian` | **Validé** | Commandes load/evaluate/analyze testées au M6 |
+| Reporting | JSON `schema_version` 1.0 + Markdown | **Validé** | `ReportDocument`, renderers et tests de contrat au M6 |
+| Format lisible | Markdown (HTML différé) | **Validé** | ADR-012 ; ADR-009 amendé |
 | Tests | pytest 9.2.0, pytest-asyncio 1.5.0 | **Validé** | Installés et exécutés au M1 |
 | Client de test | httpx2 2.16.2 | **Validé** | Starlette 1.10 déprécie httpx pour son TestClient |
 | Qualité | Ruff 0.17.6, MyPy 2.4.1 | **Validé** | Installés et exécutés au M1 |
 | PyYAML | 6.0.4 | **Validé** | Chargement et validation du catalogue au M3 |
 | Moteur de règles | 8 règles, 5 statuts, relations explicites/implicites | **Validé** | Implémenté et testé au M3 |
 | Quality gate | `CRITICAL` + `HIGH` bloquants dans la politique projet | **Validé** | Implémenté et testé au M3 |
-| Docker | Image Python 3.13 + JRE 21 + war + règles | **Validé** | Image construite, lancée et testée aux M2/M3/M4 |
-| GitLab CI | Pipeline complète | **En attente** | Runner/registry à confirmer au M7 ; ne bloque pas M1-M6 |
+| Docker | Image Python 3.13 + JRE 21 + war + règles + CLI | **Validé** | Image construite, lancée et testée aux M2/M3/M4/M5/M6 |
+| GitLab CI | Pipeline complète | **En attente** | Runner/registry à confirmer au M8 ; ne bloque pas M1-M7 |
 | Règles YAML enrichies | Métadonnées complètes | **Validé** | Demande explicite |
 | IA opt-in | Désactivée par défaut | **Validé** | Implémenté au M4 |
 | Appel direct sans agent | MVP | **Validé** | HTTP Chat Completions, sans framework d'agents |
 | Comparaison déterministe | Ajout / suppression / modification | **Différé** | Non implémenté à ce stade |
 | Stratégie de matching | `architecture.id`, puis identifiant Structurizr, puis clé naturelle ; `possible_renames` pour les cas ambigus | **Conçu** | Documentée en section 8 ; implémentation ultérieure |
 | Endpoint REST `/compare` | Conçu | **Différé** | Parité REST / MCP / CLI prévue ; non implémenté |
-| Appels IA réels | Aucun appel live exécuté | **Validé** | Mode mock pour M1-M4 ; test `live_ai` opt-in non exécuté faute de clé |
+| Appels IA réels | Aucun appel live exécuté | **Validé** | Mode mock pour M1-M6 ; test `live_ai` opt-in non exécuté faute de clé |
 | Persistance | Aucune dans le MVP | **Validé** | Mission |
 | Architecture Drift | Hors MVP, évolution prévue | **Validé** | Demande explicite |
 | Agent utilisant MCP | Évolution future, non implémentée | **Validé** | Demande explicite |
@@ -624,9 +617,9 @@ Sections obligatoires :
 | 3 | Exécuter plusieurs règles de conformité | M3 |
 | 4 | Identifier des violations dans un modèle non conforme | M3 |
 | 5 | Obtenir une analyse qualitative via OpenCode Go / DeepSeek, ou le mock | M4 |
-| 6 | Obtenir un rapport consolidé JSON/HTML | M6 |
+| 6 | Obtenir un rapport consolidé JSON/Markdown | M6 |
 | 7 | Exécuter le chargement, l'évaluation et l'analyse via MCP | M5 |
-| 8 | Exécuter les contrôles déterministes dans GitLab CI/CD | M7 |
+| 8 | Exécuter les contrôles déterministes dans GitLab CI/CD | M8 |
 | 9 | Lancer l'ensemble localement avec une documentation claire | M1 → M6 |
 | 10 | Exécuter tous les tests sans API externe | M1 → M6 |
 | 11 | Comparer deux modèles de manière déterministe | Différé |
@@ -635,7 +628,7 @@ Sections obligatoires :
 
 ## 14. Exigences non fonctionnelles
 
-- **Sécurité :** allowlist de chemins, subprocess sans shell, secrets en environnement, redaction, HTML échappé, MCP read-only.
+- **Sécurité :** allowlist de chemins, subprocess sans shell, secrets en environnement, redaction, Markdown échappé, MCP read-only, corps REST limité, API locale non exposée sans authentification.
 - **Performance :** timeout Structurizr 60 s, timeout IA 300 s, budget de sortie IA 16 000 tokens, taille maximale du DSL, du JSON exporté et du contexte IA.
 - **Observabilité :** fournisseur, modèle, version de prompt, durée, taille du contexte, usage de tokens, avertissements de contexte et de grounding. Aucune clé ni en-tête d'authentification.
 - **Testabilité :** ports injectables, mode mock IA, fixtures de workspaces.
@@ -648,6 +641,9 @@ Sections obligatoires :
 ## 15. Références
 
 - [Architecture cible](../architecture/architecture.md)
+- [API REST](../rest-api.md)
+- [CLI](../cli.md)
+- [Reporting](../reporting.md)
 - [Roadmap](../roadmap.md)
 - [ADR](../decisions/)
 - [CLAUDE.md](../../CLAUDE.md)
