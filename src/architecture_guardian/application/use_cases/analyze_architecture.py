@@ -56,19 +56,19 @@ class AnalyzeArchitecture:
         self._grounding_validator = grounding_validator
         self._enabled = enabled
 
-    async def execute(self, evaluation: EvaluationReport) -> ArchitectureAnalysisReport:
-        """Build safe context, call the provider once and ground its references."""
-        if not self._enabled:
-            return self._error_report(
-                AnalysisErrorCode.AI_DISABLED,
-                "L'analyse IA est desactivee.",
-                AnalysisMetadata(
-                    provider="disabled",
-                    model="none",
-                    prompt_version="none",
-                    response_format="none",
-                ),
-            )
+    async def execute(
+        self,
+        evaluation: EvaluationReport,
+        *,
+        enabled: bool | None = None,
+    ) -> ArchitectureAnalysisReport:
+        """Build safe context, call the provider once and ground its references.
+
+        ``enabled=False`` disables analysis for this call only. ``enabled=True``
+        cannot override a global configuration that disables AI.
+        """
+        if not self._enabled or enabled is False:
+            return self._disabled_report()
 
         try:
             request = self._context_builder.build(evaluation)
@@ -145,6 +145,19 @@ class AnalyzeArchitecture:
             report,
             metadata=metadata,
             context_warnings=request.warnings,
+        )
+
+    @staticmethod
+    def _disabled_report() -> ArchitectureAnalysisReport:
+        return AnalyzeArchitecture._error_report(
+            AnalysisErrorCode.AI_DISABLED,
+            "L'analyse IA est desactivee.",
+            AnalysisMetadata(
+                provider="disabled",
+                model="none",
+                prompt_version="none",
+                response_format="none",
+            ),
         )
 
     @staticmethod

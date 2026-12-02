@@ -1,6 +1,6 @@
 # Architecture cible — Architecture Guardian
 
-> **Statut :** architecture cible validée au Milestone 0. Les Milestones 1, 2 et 3 sont validés. Le Milestone 4 implémente l'analyse IA optionnelle OpenCode Go ; il est en attente de validation. Le test live n'a pas été exécuté faute de clé. Le Milestone 5 n'est pas démarré.
+> **Statut :** architecture cible validée au Milestone 0. Les Milestones 1, 2, 3 et 4 sont validés. Le Milestone 5 implémente le serveur MCP stdio ; il est en attente de validation. Le Milestone 6 n'est pas démarré.
 > Les choix marqués « à vérifier » ou « sous réserve » doivent être confirmés aux milestones concernés.
 
 ---
@@ -35,6 +35,7 @@ C4Context
   title Architecture Guardian — System Context
 
   Person(architect, "Architecte", "Définit, versionne et vérifie l'architecture")
+  System_Ext(mcp_client, "Client MCP", "Claude Code ou autre client compatible MCP")
   System(guardian, "Architecture Guardian", "Valide un modèle C4, exécute des règles déterministes, produit un rapport et une analyse IA optionnelle")
 
   System_Ext(structurizr, "Structurizr", "Outil officiel : validation du DSL et export JSON")
@@ -42,6 +43,7 @@ C4Context
   System_Ext(gitlab, "GitLab CI", "Exécution automatisée des contrôles et publication des rapports")
 
   Rel(architect, guardian, "Utilise via REST, MCP ou CLI")
+  Rel(mcp_client, guardian, "Appelle les outils MCP en lecture seule")
   Rel(guardian, structurizr, "Valide le DSL et exporte le workspace en JSON")
   Rel(guardian, opencode, "Appel Chat Completions unique, uniquement si l'IA est activée")
   Rel(gitlab, guardian, "Exécute validate, analyze et report")
@@ -58,7 +60,7 @@ C4Container
   Person(architect, "Architecte", "Utilisateur principal")
 
   Container(rest, "API REST", "FastAPI", "Expose les cas d'utilisation en HTTP/JSON")
-  Container(mcp, "Serveur MCP", "SDK MCP Python", "Expose les cas d'utilisation aux clients MCP")
+  Container(mcp, "Serveur MCP", "SDK MCP Python (MCPServer, stdio)", "Expose les cas d'utilisation aux clients MCP")
   Container(cli, "CLI", "Python", "Exécution locale et CI")
 
   Container(core, "Cœur applicatif", "Python", "Domaine, cas d'utilisation, ports, services")
@@ -341,6 +343,29 @@ Script / future interface
 - Le statut global est distinct du quality gate.
 - Aucun appel IA dans ce flux.
 
+### 7.7 Flux MCP
+
+```text
+Client MCP (stdio)
+  → MCPServer
+      → handler load_architecture
+          → LoadArchitecture
+      → handler evaluate_architecture
+          → EvaluateArchitecture
+      → handler analyze_architecture
+          → EvaluateArchitecture
+          → AnalyzeArchitecture
+  → sorties Pydantic structurées
+```
+
+- Le serveur MCP est un adaptateur entrant ; il ne contient aucune logique métier.
+- Les handlers valident les entrées, appellent un cas d'utilisation, mappent le résultat et traduisent les erreurs en `ToolError`.
+- `analyze_architecture` réutilise le rapport M3 produit par `EvaluateArchitecture` et ne le modifie pas.
+- `enable_ai=false` désactive M4 pour l'appel ; `enable_ai=true` ne peut pas contourner une configuration globale qui désactive l'IA.
+- Aucun outil MCP ne modifie le modèle, les règles ou le quality gate.
+- `get_analysis_report` n'est pas exposé faute de persistance.
+- Les logs vont sur `stderr`, jamais sur `stdout` qui porte le protocole MCP.
+
 ---
 
 ## 8. Sécurité
@@ -369,7 +394,11 @@ Script / future interface
 - IA désactivée par défaut ; un seul appel sans état, sans retry.
 - `grounded` calculé par l'application, jamais accepté du modèle.
 - Aucune clé, aucun en-tête, aucun prompt complet ni réponse complète dans les logs.
-- MCP en lecture seule, annotations explicites.
+- MCP en lecture seule : `read_only_hint=True`, `destructive_hint=False`, `open_world_hint=False`.
+- Chemins MCP transmis au résolveur allowlisté M2, sans accès direct au système de fichiers.
+- Erreurs MCP traduites en `ToolError` avec un code stable et un message sûr ; exceptions inattendues masquées.
+- Aucun outil MCP d'écriture ni de persistance.
+- Logs MCP sur `stderr` ; `stdout` réservé au protocole stdio.
 - HTML auto-échappé.
 
 ---
@@ -383,11 +412,12 @@ Script / future interface
 - Java 21+ et war Structurizr 2026.09.19 à partir du M2.
 - API, MCP et CLI lancés depuis le même environnement virtuel aux milestones concernés.
 - M4 : analyse IA désactivée par défaut ; mode mock sans clé et sans réseau ; mode OpenCode Go avec `OPENCODE_API_KEY`.
+- M5 : serveur MCP lancé en stdio par un client local (`python -m architecture_guardian.interfaces.mcp`) ; aucun port réseau.
 - Aucune base de données.
 
 ### Docker
 
-Implémenté et testé aux M2/M3. Le code M4 est intégré à l'image ; l'image M4 doit être reconstruite et testée. Réutilisé par la CI au M7.
+Implémenté et testé aux M2/M3/M4/M5. L'image M5 intègre le serveur MCP et ses dépendances. Réutilisé par la CI au M7.
 
 - Image applicative basée sur `python:3.13-slim`.
 - JRE OpenJDK 21 ajouté à l'image.
@@ -397,7 +427,8 @@ Implémenté et testé aux M2/M3. Le code M4 est intégré à l'image ; l'image 
 - Volumes pour `architecture/`, `rules/` et `reports/`.
 - `docker-compose.yml` pour l'exécution locale.
 - Healthcheck Docker sur `GET /health`.
-- Taille observée : environ 988 Mo (WAR et JRE inclus).
+- Serveur MCP lançable en stdio dans le conteneur : `docker run --rm -i architecture-guardian:m5 python -m architecture_guardian.interfaces.mcp`.
+- Taille observée au M5 : environ 1,1 Go (WAR, JRE et dépendances MCP inclus).
 
 ### CI/CD
 
@@ -444,7 +475,7 @@ Une nouvelle interface (par exemple un client web) doit appeler les cas d'utilis
 
 ## 11. Limites et hypothèses
 
-- Le socle M1 couvre la configuration, le logging, la gestion d'erreurs REST et le health check. Le M2 ajoute le chargement Structurizr et le modèle C4 interne. Le M3 ajoute le moteur de règles déterministe. Le M4 ajoute l'analyse qualitative optionnelle, le contexte sûr et le grounding. Aucun MCP ni CLI définitive n'est encore implémenté.
+- Le socle M1 couvre la configuration, le logging, la gestion d'erreurs REST et le health check. Le M2 ajoute le chargement Structurizr et le modèle C4 interne. Le M3 ajoute le moteur de règles déterministe. Le M4 ajoute l'analyse qualitative optionnelle, le contexte sûr et le grounding. Le M5 ajoute le serveur MCP stdio. Aucune CLI définitive n'est encore implémentée.
 - Le MVP consomme le JSON officiel exporté par Structurizr. Les constructions C4 non mappées sont signalées par diagnostics, jamais inventées.
 - Les règles travaillent sur le modèle interne, jamais sur le DSL ou le JSON brut.
 - Les relations implicites Structurizr sont conservées mais exclues par défaut des règles métier.
@@ -457,7 +488,10 @@ Une nouvelle interface (par exemple un client web) doit appeler les cas d'utilis
 - L'URL de base fournie diffère de celle publiée dans les métadonnées du modèle ; elle reste configurable.
 - Les conditions et limites d'usage d'OpenCode Go s'appliquent à l'usage déployé.
 - L'exécution réelle de Structurizr, le mapping JSON et la compatibilité Java ont été validés au M2 avec Java 27 local et Java 21 dans Docker.
-- La compatibilité réelle de l'API MCP v2 reste à vérifier au M5.
+- L'API MCP v2 (`MCPServer`, `ToolAnnotations`, `structured_output`, stdio) est validée au M5 par un test client réel.
+- Le serveur MCP est limité au transport stdio ; aucun transport HTTP/SSE n'est exposé.
+- `get_analysis_report` n'est pas exposé faute de persistance.
+- `compare_architectures` n'est pas implémenté dans cette itération M5.
 - La disponibilité d'un runner GitLab reste à confirmer ; elle ne bloque pas M1-M6.
 
 ---
@@ -465,6 +499,7 @@ Une nouvelle interface (par exemple un client web) doit appeler les cas d'utilis
 ## 12. Références
 
 - [Spécification MVP](../specifications/mvp.md)
+- [Documentation du serveur MCP](../mcp.md)
 - [Roadmap](../roadmap.md)
 - [ADR](../decisions/)
 - [CLAUDE.md](../../CLAUDE.md)

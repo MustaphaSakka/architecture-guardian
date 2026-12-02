@@ -142,6 +142,30 @@ async def test_disabled_provider_returns_skipped_and_keeps_m3() -> None:
     assert evaluation.quality_gate.status.value == "PASS"
 
 
+async def test_per_call_disable_returns_skipped_without_calling_provider() -> None:
+    provider = FakeProvider(_completed_report())
+
+    report = await _use_case(provider).execute(evaluation_report(), enabled=False)
+
+    assert report.status is AnalysisStatus.SKIPPED
+    assert report.error_code is AnalysisErrorCode.AI_DISABLED
+    assert report.metadata.context_characters == 0
+    assert provider.calls == 0
+
+
+async def test_per_call_enable_does_not_override_global_disable() -> None:
+    provider = FakeProvider(_completed_report())
+
+    report = await _use_case(provider, enabled=False).execute(
+        evaluation_report(),
+        enabled=True,
+    )
+
+    assert report.status is AnalysisStatus.SKIPPED
+    assert report.error_code is AnalysisErrorCode.AI_DISABLED
+    assert provider.calls == 0
+
+
 async def test_mock_provider_completes_and_grounds_risks() -> None:
     report = await _use_case(MockArchitectureAnalysisProvider()).execute(evaluation_report())
 

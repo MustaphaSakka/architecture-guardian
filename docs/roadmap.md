@@ -1,6 +1,6 @@
 # Roadmap — Architecture Guardian
 
-> **Statut :** Milestones 0, 1, 2 et 3 validés. Milestone 4 implémenté, en attente de validation. Le test live OpenCode Go n'a pas été exécuté faute de clé. Le Milestone 5 n'est pas démarré.
+> **Statut :** Milestones 0, 1, 2, 3 et 4 validés. Milestone 5 implémenté, en attente de validation. Le test live OpenCode Go n'a pas été exécuté faute de clé. Le Milestone 6 n'est pas démarré.
 > Chaque milestone doit être validé avant de passer au suivant. Claude Code ne doit pas anticiper un milestone ultérieur sans demande explicite.
 
 ---
@@ -163,7 +163,7 @@
 
 ### M4 — Analyse IA optionnelle
 
-**Statut :** implémenté, en attente de validation. Test live non exécuté faute de `OPENCODE_API_KEY`.
+**Statut :** terminé et validé. Le test live OpenCode Go reste une vérification optionnelle non exécutée faute de clé.
 
 **Objectif :** produire une analyse qualitative structurée et traçable, sans dépendance aux tests.
 
@@ -206,45 +206,47 @@
 
 ---
 
-### M5 — Serveur MCP et comparaison
+### M5 — Serveur MCP
 
-**Objectif :** exposer les cas d'utilisation via MCP et fournir une comparaison déterministe.
+**Statut :** implémenté, en attente de validation. Comparaison différée.
+
+**Objectif :** exposer les cas d'utilisation M2, M3 et M4 via un serveur MCP stdio.
 
 **Livrables :**
 
-- Serveur MCP basé sur `mcp` 2.3, `MCPServer`.
+- Serveur MCP basé sur `mcp` 2.3.0, `MCPServer`, transport stdio.
+- Schémas Pydantic d'entrée/sortie et sorties structurées.
+- Handlers fins réutilisant `LoadArchitecture`, `EvaluateArchitecture` et `AnalyzeArchitecture`.
 - Outils :
-  - `get_architecture`
-  - `validate_architecture`
-  - `get_architecture_rules`
+  - `load_architecture`
+  - `evaluate_architecture`
   - `analyze_architecture`
-  - `compare_architectures`
-- Cas d'utilisation `CompareArchitectures`, partagé par REST, MCP et CLI.
-- Diff déterministe :
-  - éléments ajoutés / supprimés / modifiés ;
-  - relations ajoutées / supprimées / modifiées ;
-  - `possible_renames` pour les paires ambiguës.
-- Stratégie d'identité : `architecture.id`, puis identifiant Structurizr, puis clé naturelle.
-- Un renommage avec identifiant stable est une modification, pas une suppression + création.
-- Transports `stdio` et `streamable-http`.
+- `enable_ai` optionnel pour `analyze_architecture`, sans contournement de la configuration globale.
 - Annotations read-only.
+- Traduction des erreurs en `ToolError`.
+- Bootstrap et point d'entrée stdio.
 - Documentation de connexion à Claude Code et à un client MCP.
+- `get_analysis_report` non exposé faute de persistance.
+- `compare_architectures` différé.
 
 **Tests :**
 
-- Appel direct des handlers.
-- Test via client MCP.
+- Appels directs des handlers et mapping.
+- Validation des entrées et des schémas.
+- Erreurs métier et erreurs inattendues.
+- Sécurité des chemins via le résolveur M2.
+- Test via client MCP réel (`stdio_client` + `ClientSession`).
 - Absence de logique métier dans les handlers.
-- Diff sur deux workspaces de test.
-- Renommage avec identifiant stable → modification.
-- Renommage sans identifiant stable → `possible_renames`, pas de fusion silencieuse.
-- Serveur fonctionnel sans API REST.
+- Non-régression M2/M3/M4.
+- `enable_ai=false` → M4 `SKIPPED` / `AI_DISABLED`, M3 inchangé.
 
 **Critère de sortie :**
 
-- Les cinq outils sont exposés avec schémas d'entrée/sortie.
+- Les trois outils sont exposés avec schémas d'entrée/sortie.
 - Les handlers appellent uniquement les cas d'utilisation.
-- La comparaison ne dépend pas de l'IA.
+- Le serveur fonctionne sans API REST.
+- Le transport stdio est validé par un client MCP.
+- Aucun stockage ni outil d'écriture n'est ajouté.
 
 ---
 
@@ -345,7 +347,7 @@ Ces évolutions ne doivent pas être anticipées par du code ou des dépendances
 |---|---|---|
 | Java 27 incompatible avec Structurizr | Blocage M2 | Validé au M2 avec Java 27 ; Java 21 dans Docker |
 | Téléchargement du war volumineux | Build/CI plus lent | Cache, image Docker, épinglage et checksum |
-| API MCP v2 récente | Instabilité M5 | Pin `mcp<3`, tests dédiés, documentation officielle |
+| API MCP v2 récente | Compatibilité vérifiée au M5 | Pin `mcp<3`, tests dédiés, client stdio réel, documentation officielle |
 | Hallucinations IA | Rapport trompeur | Schéma Pydantic, grounding, séparation des sources |
 | Prompt injection | Comportement inattendu | Données non fiables, nonce, aucun outil, sortie structurée |
 | Coût IA | Budget | IA opt-in, mock en test, un smoke test contrôlé |

@@ -365,11 +365,11 @@ Tests hors réseau :
 Commandes exécutées au 2026-11-30 :
 
 ```text
-uv run pytest -m "not integration"   → 174 passed, 1 skipped
-uv run pytest                        → 184 passed, 2 skipped
+uv run pytest -m "not integration"   → 194 passed, 1 skipped
+uv run pytest                        → 205 passed, 2 skipped
 uv run ruff check .                  → All checks passed
-uv run ruff format --check .         → 150 files already formatted
-uv run mypy src tests                → Success: no issues found in 126 source files
+uv run ruff format --check .         → 165 files already formatted
+uv run mypy src tests                → Success: no issues found in 140 source files
 ```
 
 Le test live OpenCode Go est ignoré faute de clé et d'activation explicite.

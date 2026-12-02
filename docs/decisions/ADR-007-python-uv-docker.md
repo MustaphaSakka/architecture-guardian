@@ -48,9 +48,9 @@ Le poste local ne dispose que de Python 3.10.1, insuffisant pour FastAPI 0.165 (
 | PyYAML | 6.0.4 | ≥ 3.10 |
 | httpx2 | 2.16.2 | ≥ 3.11 |
 
-Les métadonnées PyPI de ces versions ont été vérifiées au M0. Les dépendances du socle M1/M2/M3/M4 (FastAPI, Pydantic, pydantic-settings, Uvicorn, pytest, Ruff, MyPy, httpx2, PyYAML) ont été installées et testées. MCP et Jinja2 restent à installer aux milestones concernés. `httpx2` est une dépendance runtime pour l'adaptateur OpenCode Go et remplace `httpx` pour le `TestClient` de Starlette 1.10, qui déprécie l'ancien client HTTP. Le SDK Anthropic n'est plus utilisé (voir ADR-004).
+Les métadonnées PyPI de ces versions ont été vérifiées au M0. Les dépendances du socle M1/M2/M3/M4/M5 (FastAPI, Pydantic, pydantic-settings, Uvicorn, pytest, Ruff, MyPy, httpx2, PyYAML, `mcp` 2.3.0) ont été installées et testées. Jinja2 reste à installer au M6. `httpx2` est une dépendance runtime pour l'adaptateur OpenCode Go et remplace `httpx` pour le `TestClient` de Starlette 1.10, qui déprécie l'ancien client HTTP. Le SDK Anthropic n'est plus utilisé (voir ADR-004).
 
-### Vérifications Docker aux M2/M3/M4
+### Vérifications Docker aux M2/M3/M4/M5
 
 - Image construite avec `python:3.13-slim`, OpenJDK 21, le WAR vérifié et les règles YAML.
 - Exécution non-root : `uid=10001(guardian)`.
@@ -61,7 +61,8 @@ Les métadonnées PyPI de ces versions ont été vérifiées au M0. Les dépenda
 - Suite complète dans le conteneur : `116 passed` après M3.
 - Taille observée au M3 : environ 988 Mo.
 - M4 ajoute `httpx2` en dépendance runtime et le code d'analyse. Image M4 construite et testée : health `ok`, démonstration mock sur `workspace.dsl` (gate PASS, 0 risque, M3 inchangé) et sur `interventions-non-compliant.dsl` (gate FAIL, 5 risques, 5 recommandations, M3 inchangé). Taille observée : environ 991 Mo.
-- La suite complète n'est pas exécutée dans l'image M4 car elle ne contient ni `tests/` ni les dépendances de développement ; elle est exécutée sur l'hôte avec `uv`.
+- M5 ajoute `mcp` 2.3.0 et ses dépendances. Image M5 construite et testée : health `ok`, serveur MCP lancé en stdio dans le conteneur et appelé par un client MCP réel (`load_architecture` 22 éléments/20 relations, `evaluate_architecture` gate PASS/7 règles, `analyze_architecture` avec `enable_ai=false` → `SKIPPED`/`AI_DISABLED`). Taille observée : environ 1,1 Go.
+- La suite complète n'est pas exécutée dans l'image M5 car elle ne contient ni `tests/` ni les dépendances de développement ; elle est exécutée sur l'hôte avec `uv`.
 
 ## Alternatives étudiées
 

@@ -12,10 +12,11 @@ Ce fichier est le référentiel permanent des instructions destinées à Claude 
 - **Milestone 1** : terminé et validé.
 - **Milestone 2** : terminé et validé.
 - **Milestone 3** : terminé et validé.
-- **Milestone 4** : analyse IA optionnelle implémentée, en attente de validation utilisateur. Ne pas commencer M5 sans validation explicite.
-- Le socle M4 charge un workspace, l'évalue avec un catalogue YAML, calcule un quality gate et produit une analyse qualitative séparée via OpenCode Go, le mode mock ou le mode désactivé.
+- **Milestone 4** : terminé et validé.
+- **Milestone 5** : serveur MCP stdio implémenté, en attente de validation utilisateur. Ne pas commencer M6 sans validation explicite.
+- Le socle M5 charge un workspace, l'évalue avec un catalogue YAML, calcule un quality gate, produit une analyse qualitative séparée et expose les cas d'utilisation via MCP (`load_architecture`, `evaluate_architecture`, `analyze_architecture`).
 - Le test live OpenCode Go n'a pas été exécuté faute de clé `OPENCODE_API_KEY`. Le mode mock est la référence reproductible.
-- Aucun serveur MCP ni CLI définitive n'est implémenté.
+- Aucune CLI définitive n'est implémentée.
 
 ---
 
@@ -92,12 +93,16 @@ src/architecture_guardian/
 │   └── reporting/             # adaptateur prévu au M6
 ├── interfaces/
 │   ├── rest/                  # FastAPI : routes, schémas, erreurs
-│   ├── mcp/                   # serveur prévu au M5
+│   ├── mcp/                   # serveur MCP stdio, schémas, handlers, entry point
 │   └── cli/                   # commandes prévues au M6
 ├── bootstrap/
-│   ├── app.py                 # composition root
-│   └── architecture.py        # wiring loader + use case
-└── main.py                    # point d'entrée ASGI
+│   ├── app.py                 # composition root REST
+│   ├── architecture.py        # wiring loader + use case
+│   ├── rules.py               # wiring règles
+│   ├── ai.py                  # wiring analyse IA
+│   └── mcp.py                 # composition root et lancement MCP
+├── main.py                    # point d'entrée ASGI
+└── mcp_server.py              # point d'entrée MCP stdio
 
 scripts/
 ├── install_structurizr.py     # téléchargement et vérification du WAR
@@ -112,7 +117,7 @@ Cette organisation peut être ajustée si une meilleure séparation est démontr
 ### 3.4 Interdictions structurelles
 
 - Ne jamais importer `fastapi`, `anthropic`, `openai`, `httpx`, `httpx2`, `mcp`, `structurizr.*` ou `jinja2` dans `domain/`.
-- Ne jamais importer de SDK IA, de client HTTP concret ou de framework dans `application/`.
+- Ne jamais importer de SDK IA, de SDK MCP, de client HTTP concret ou de framework dans `application/`.
 - Ne jamais appeler un adaptateur concret depuis un cas d'utilisation.
 - Ne jamais dupliquer une règle métier dans un router REST ou un handler MCP.
 - Ne jamais ajouter une base de données sans besoin concret démontré.
@@ -228,17 +233,17 @@ Le moteur ne doit jamais être influencé par l'IA. Les résultats IA restent da
 - MCP et REST sont deux interfaces du même cœur applicatif.
 - Les handlers MCP et les routers REST ne contiennent **aucune logique métier**.
 - Ils valident les entrées, appellent un cas d'utilisation et mappent le résultat.
-- Les outils MCP sont en lecture/analyse et déclarent `read_only_hint=True`, `open_world_hint=False`.
-- Le serveur MCP doit pouvoir fonctionner indépendamment de l'API REST.
-- Transports prévus : `stdio` par défaut, `streamable-http` optionnel.
+- Les outils MCP sont en lecture/analyse et déclarent `read_only_hint=True`, `destructive_hint=False`, `open_world_hint=False`.
+- Le serveur MCP fonctionne indépendamment de l'API REST.
+- Transport M5 : `stdio` uniquement. Aucun transport HTTP/SSE dans ce milestone.
 
-### Outils MCP cibles
+### Outils MCP M5
 
-- `get_architecture`
-- `validate_architecture`
-- `get_architecture_rules`
+- `load_architecture`
+- `evaluate_architecture`
 - `analyze_architecture`
-- `compare_architectures` (comparaison déterministe simple)
+
+`get_analysis_report` n'est pas exposé : aucune persistance de rapport n'existe dans le MVP. `compare_architectures` reste une évolution ultérieure.
 
 ### Endpoints REST cibles
 
@@ -251,7 +256,9 @@ Le moteur ne doit jamais être influencé par l'IA. Les résultats IA restent da
 
 ### Comparaison d'architectures
 
-- `POST /compare`, l'outil MCP `compare_architectures` et la commande CLI `compare` appellent le même cas d'utilisation `CompareArchitectures`.
+> Implémentation différée après le M5 ; les outils MCP livrés ne l'exposent pas encore.
+
+- `POST /compare`, l'outil MCP `compare_architectures` et la commande CLI `compare` appelleront le même cas d'utilisation `CompareArchitectures`.
 - Aucune logique de diff ne doit être écrite dans un router, un handler MCP ou une commande CLI.
 - Identité des éléments, par ordre de priorité :
   1. propriété explicite `architecture.id` ;
@@ -291,6 +298,9 @@ Règles minimales, applicables à tout code futur :
 - Ne jamais journaliser la clé API, les en-têtes d'authentification, le prompt complet ou la réponse complète.
 - Ne jamais effectuer de retry ou de boucle pour contourner les limites du fournisseur.
 - Vérifier les références IA contre le modèle C4 et le rapport M3 ; calculer `grounded` côté application.
+- Les handlers MCP ne contiennent aucune logique métier et passent les chemins au résolveur allowlisté M2.
+- Les outils MCP sont read-only ; les erreurs sont traduites en `ToolError` avec un code stable et un message sûr.
+- Les logs MCP vont sur `stderr` ; `stdout` reste réservé au protocole stdio.
 - Auto-échapper le HTML des rapports.
 - Ne pas inclure de chemins absolus dans les rapports.
 
@@ -314,6 +324,7 @@ Règles minimales, applicables à tout code futur :
 - Tests d'intégration M3 sur les cinq exemples avec le vrai WAR.
 - Tests M4 hors réseau : contexte sûr, expurgation, troncature, relations implicites, schéma Pydantic, erreurs HTTP, timeout, rate limit, refus, grounding, isolation M3/M4, modes mock et désactivé.
 - Test live OpenCode Go marqué `live_ai`, nécessitant `GUARDIAN_AI_LIVE_TESTS=true` et `OPENCODE_API_KEY` ; jamais automatique.
+- Tests M5 : handlers, mapping, schémas, erreurs, sécurité des chemins, annotations, `MCPServer`, et client stdio réel.
 
 ### Règles
 
@@ -340,17 +351,17 @@ Une tâche est terminée lorsque :
 
 ## 10. Commandes du projet
 
-Les commandes M1/M2/M3/M4 sont opérationnelles et ont été exécutées avec succès, à l'exception du test live OpenCode Go faute de clé. Les commandes M5/M6 restent à définir.
+Les commandes M1/M2/M3/M4/M5 sont opérationnelles et ont été exécutées avec succès, à l'exception du test live OpenCode Go faute de clé. Les commandes M6 restent à définir.
 
 | Commande | Milestone | Statut |
 |---|---|---|
-| `uv sync --all-groups` | M1/M4 | Testé |
-| `uv run pytest -m "not integration"` | M1/M2/M3/M4 | Testé |
-| `uv run pytest -m integration` | M2/M3/M4 | Testé (WAR réel ; live AI ignoré) |
-| `uv run pytest` | M1/M2/M3/M4 | Testé |
-| `uv run ruff check .` | M1/M2/M3/M4 | Testé |
-| `uv run ruff format --check .` | M1/M2/M3/M4 | Testé |
-| `uv run mypy src tests` | M1/M2/M3/M4 | Testé |
+| `uv sync --all-groups` | M1/M4/M5 | Testé |
+| `uv run pytest -m "not integration"` | M1/M2/M3/M4/M5 | Testé |
+| `uv run pytest -m integration` | M2/M3/M4/M5 | Testé (WAR réel ; live AI ignoré ; MCP stdio) |
+| `uv run pytest` | M1/M2/M3/M4/M5 | Testé |
+| `uv run ruff check .` | M1/M2/M3/M4/M5 | Testé |
+| `uv run ruff format --check .` | M1/M2/M3/M4/M5 | Testé |
+| `uv run mypy src tests` | M1/M2/M3/M4/M5 | Testé |
 | `uv run uvicorn architecture_guardian.main:app --reload` | M1 | Testé |
 | `uv run python scripts/install_structurizr.py` | M2 | Testé |
 | `uv run python scripts/smoke_load.py workspace.dsl` | M2 | Testé |
@@ -364,7 +375,11 @@ Les commandes M1/M2/M3/M4 sont opérationnelles et ont été exécutées avec su
 | `docker build -t architecture-guardian:m4 .` | M4 | Testé |
 | `docker run --rm architecture-guardian:m4 python scripts/analyze_architecture.py workspace.dsl --mock` | M4 | Testé |
 | `docker run --rm architecture-guardian:m4 python scripts/analyze_architecture.py examples/interventions-non-compliant.dsl --mock` | M4 | Testé |
-| Lancement serveur MCP | M5 | À définir |
+| `docker build -t architecture-guardian:m5 .` | M5 | Testé |
+| `docker run --rm -i architecture-guardian:m5 python -m architecture_guardian.interfaces.mcp` | M5 | Testé (client stdio) |
+| `uv run python -m architecture_guardian.interfaces.mcp` | M5 | Testé (stdio, client MCP) |
+| `uv run pytest tests/unit/mcp` | M5 | Testé |
+| `uv run pytest tests/integration/mcp` | M5 | Testé (WAR réel) |
 | CLI `guardian` | M6 | À définir |
 
 Ne jamais inventer une commande ou la présenter comme opérationnelle avant de l'avoir exécutée. Mettre ce tableau à jour à chaque milestone.
@@ -381,8 +396,8 @@ Ne jamais inventer une commande ou la présenter comme opérationnelle avant de 
 | **M1** | Socle technique Python, configuration, logging, health — terminé et validé |
 | **M2** | Structurizr, validation DSL, export JSON, modèle C4 interne, image Docker — terminé et validé |
 | **M3** | Moteur de règles YAML et catalogue initial — terminé et validé |
-| **M4** | Analyse IA optionnelle OpenCode Go/DeepSeek, mode mock, contexte sûr et grounding — implémenté, en attente de validation |
-| **M5** | Serveur MCP et comparaison déterministe |
+| **M4** | Analyse IA optionnelle OpenCode Go/DeepSeek, mode mock, contexte sûr et grounding — terminé et validé |
+| **M5** | Serveur MCP stdio (load/evaluate/analyze) — implémenté, en attente de validation ; comparaison différée |
 | **M6** | API REST, CLI et reporting JSON/HTML |
 | **M7** | GitLab CI/CD, artifacts et quality gates |
 
@@ -440,7 +455,9 @@ Pendant l'implémentation :
 
 | Sujet | Statut | Action |
 |---|---|---|
-| Compatibilité réelle de l'API MCP v2 | À vérifier | Tests M5 ; ne pas considérer comme validée avant |
+| API MCP v2 (`MCPServer`, `ToolAnnotations`, stdio) | Validée au M5 | Test client stdio réel exécuté |
+| `get_analysis_report` | Non exposé | Aucune persistance ; documenter et différer l'évolution |
+| Comparaison MCP (`compare_architectures`) | Différée | Implémenter dans une évolution ultérieure avec un cas d'utilisation partagé |
 | Test live OpenCode Go | Non exécuté | Fournir `OPENCODE_API_KEY`, activer `GUARDIAN_AI_LIVE_TESTS=true`, vérifier endpoint, auth, JSON et erreurs |
 | `response_format` et sortie structurée | Non vérifié en live | Tester `none` puis `json_object` ; ne pas supposer JSON Schema |
 | URL de base OpenCode Go | Divergence documentée | Tester `https://opencode.ai/zen/go/v1` puis `https://opencode.ai/inference/go/openai/v1` |
@@ -458,5 +475,6 @@ Pendant l'implémentation :
 - [Spécification MVP](docs/specifications/mvp.md)
 - [Documentation du moteur de règles](docs/rules.md)
 - [Documentation de l'analyse IA](docs/ai-analysis.md)
+- [Documentation du serveur MCP](docs/mcp.md)
 - [Roadmap](docs/roadmap.md)
 - [ADR](docs/decisions/)

@@ -1,6 +1,6 @@
 # Spécification du MVP — Architecture Guardian
 
-> **Statut :** spécification de cadrage du Milestone 0, mise à jour après le M4. Les Milestones 1, 2 et 3 sont validés. Le Milestone 4 implémente l'analyse IA optionnelle OpenCode Go ; il est en attente de validation. Le test live n'a pas été exécuté faute de clé. Le Milestone 5 n'est pas démarré.
+> **Statut :** spécification de cadrage du Milestone 0, mise à jour après le M5. Les Milestones 1, 2, 3 et 4 sont validés. Le Milestone 5 implémente le serveur MCP stdio ; il est en attente de validation. Le test live OpenCode Go n'a pas été exécuté faute de clé. Le Milestone 6 n'est pas démarré.
 > Les choix techniques sont marqués selon leur statut : **Validé**, **Validé sous réserve**, **À vérifier**, **En attente de décision**.
 
 ---
@@ -36,7 +36,7 @@ Le MVP doit permettre à un architecte de :
 | Architecte | Valider un modèle, consulter les violations, lire les recommandations |
 | Architecte | Comparer deux versions d'un modèle |
 | Développeur / CI | Exécuter les contrôles dans une pipeline |
-| Client MCP (Claude Code, IDE) | Charger, valider, analyser et comparer un modèle via des outils |
+| Client MCP (Claude Code, IDE) | Charger, valider et analyser un modèle via des outils |
 | Administrateur | Configurer les règles, les racines autorisées et l'activation IA |
 
 ---
@@ -100,11 +100,16 @@ Le MVP doit permettre à un architecte de :
 ### F5 — Serveur MCP
 
 - Serveur autonome, indépendant de l'API REST.
-- Outils en lecture/analyse.
+- SDK officiel `mcp` 2.3.0, `MCPServer`.
+- Outils en lecture/analyse : `load_architecture`, `evaluate_architecture`, `analyze_architecture`.
 - Handlers fins appelant les cas d'utilisation.
-- Schémas d'entrée/sortie explicites.
+- Schémas d'entrée/sortie Pydantic et sorties structurées.
 - Annotations read-only.
-- Transports `stdio` et `streamable-http`.
+- Transport `stdio` uniquement.
+- `get_analysis_report` non exposé faute de persistance.
+- `compare_architectures` différé.
+
+**Statut :** implémenté au M5, en attente de validation. Voir [docs/mcp.md](../mcp.md).
 
 ### F6 — API REST
 
@@ -441,7 +446,7 @@ Un renommage avec identifiant stable est donc une **modification**, pas une supp
 - Aucune similarité sémantique, aucun embeddings, aucune IA.
 - Les identifiants Structurizr internes peuvent être régénérés ; la convention `architecture.id` est recommandée pour les modèles comparés de manière récurrente.
 
-**Statut :** fonctionnalité et stratégie de correspondance **validées** ; implémentation et tests au M5.
+**Statut :** stratégie de correspondance **conçue** ; implémentation et tests **différés** après le M5.
 
 ---
 
@@ -526,17 +531,17 @@ Codes stables : `INVALID_WORKSPACE`, `WORKSPACE_NOT_FOUND`, `PATH_NOT_ALLOWED`, 
 
 | Outil | Entrée | Sortie |
 |---|---|---|
-| `get_architecture` | workspace | Résumé structuré du modèle |
-| `validate_architecture` | workspace, ruleset optionnel | Rapport déterministe |
-| `get_architecture_rules` | aucun | Catalogue des règles |
-| `analyze_architecture` | workspace, include_ai | Rapport consolidé |
-| `compare_architectures` | base, target | Diff déterministe |
+| `load_architecture` | `workspace_path` | Identité, compteurs C4, vues, diagnostics |
+| `evaluate_architecture` | `workspace_path` | Statut global, quality gate, résultats M3, findings, recommandations |
+| `analyze_architecture` | `workspace_path`, `enable_ai` optionnel | Résumé M3 + rapport M4 complet |
 
-- Les outils sont read-only.
-- Les erreurs sont retournées de manière structurée.
+- Les outils sont read-only (`read_only_hint=True`, `destructive_hint=False`, `open_world_hint=False`).
+- Les erreurs sont retournées de manière structurée via `ToolError`.
 - Les handlers ne contiennent aucune logique métier.
 - Les mêmes cas d'utilisation sont utilisés par REST et MCP.
 - Le serveur MCP fonctionne sans l'API REST.
+- `get_analysis_report` n'est pas exposé sans persistance.
+- `compare_architectures` reste différé.
 
 ---
 
@@ -587,7 +592,7 @@ Sections obligatoires :
 | Modèle IA | `deepseek-v4.1-flash`, configurable | **Implémenté** | Métadonnées vérifiées le 30/11/2026 ; benchmark live à faire |
 | Client HTTP IA | `httpx2` 2.16.2 | **Implémenté** | Transport async, timeout, sans retry |
 | Sortie structurée | JSON + Pydantic strict ; `response_format` optionnel | **Implémenté** | JSON Schema non supposé ; test live `response_format` à faire |
-| MCP SDK | `mcp` 2.3.0, `MCPServer` | **À vérifier** | API v2 réelle à valider au M5 ; ne pas considérer comme validée avant |
+| MCP SDK | `mcp` 2.3.0, `MCPServer`, stdio | **Validé** | API v2, `ToolAnnotations`, `ToolError` et client stdio testés au M5 |
 | Tests | pytest 9.2.0, pytest-asyncio 1.5.0 | **Validé** | Installés et exécutés au M1 |
 | Client de test | httpx2 2.16.2 | **Validé** | Starlette 1.10 déprécie httpx pour son TestClient |
 | Qualité | Ruff 0.17.6, MyPy 2.4.1 | **Validé** | Installés et exécutés au M1 |
@@ -599,9 +604,9 @@ Sections obligatoires :
 | Règles YAML enrichies | Métadonnées complètes | **Validé** | Demande explicite |
 | IA opt-in | Désactivée par défaut | **Validé** | Implémenté au M4 |
 | Appel direct sans agent | MVP | **Validé** | HTTP Chat Completions, sans framework d'agents |
-| Comparaison déterministe | Ajout / suppression / modification | **Conçu** (M5) | Non implémenté à ce stade |
-| Stratégie de matching | `architecture.id`, puis identifiant Structurizr, puis clé naturelle ; `possible_renames` pour les cas ambigus | **Conçu** (M5) | Documentée en section 8 ; tests M5 |
-| Endpoint REST `/compare` | Conçu | **Conçu** (M5) | Parité REST / MCP / CLI prévue ; non implémenté |
+| Comparaison déterministe | Ajout / suppression / modification | **Différé** | Non implémenté à ce stade |
+| Stratégie de matching | `architecture.id`, puis identifiant Structurizr, puis clé naturelle ; `possible_renames` pour les cas ambigus | **Conçu** | Documentée en section 8 ; implémentation ultérieure |
+| Endpoint REST `/compare` | Conçu | **Différé** | Parité REST / MCP / CLI prévue ; non implémenté |
 | Appels IA réels | Aucun appel live exécuté | **Validé** | Mode mock pour M1-M4 ; test `live_ai` opt-in non exécuté faute de clé |
 | Persistance | Aucune dans le MVP | **Validé** | Mission |
 | Architecture Drift | Hors MVP, évolution prévue | **Validé** | Demande explicite |
@@ -620,11 +625,11 @@ Sections obligatoires :
 | 4 | Identifier des violations dans un modèle non conforme | M3 |
 | 5 | Obtenir une analyse qualitative via OpenCode Go / DeepSeek, ou le mock | M4 |
 | 6 | Obtenir un rapport consolidé JSON/HTML | M6 |
-| 7 | Exécuter les mêmes fonctionnalités via MCP | M5 |
+| 7 | Exécuter le chargement, l'évaluation et l'analyse via MCP | M5 |
 | 8 | Exécuter les contrôles déterministes dans GitLab CI/CD | M7 |
 | 9 | Lancer l'ensemble localement avec une documentation claire | M1 → M6 |
 | 10 | Exécuter tous les tests sans API externe | M1 → M6 |
-| 11 | Comparer deux modèles de manière déterministe | M5 |
+| 11 | Comparer deux modèles de manière déterministe | Différé |
 
 ---
 

@@ -1,0 +1,21 @@
+
+{
+  "mcpServers": {
+    "architecture-guardian": {
+      "type": "stdio",
+      "command": "uv",
+      "args": [
+        "--directory",
+        "${CLAUDE_PROJECT_DIR:-.}",
+        "run",
+        "python",
+        "-m",
+        "architecture_guardian.interfaces.mcp"
+      ],
+      "env": {
+        "GUARDIAN_AI_ENABLED": "false"
+      },
+      "timeout": 600000
+    }
+  }
+}
