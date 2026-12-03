@@ -3,6 +3,8 @@ name = "architecture-guardian"
 version = "0.1.0"
 description = "Architecture as Code & AI — deterministic architecture governance with optional AI analysis"
 readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
 requires-python = ">=3.13"
 dependencies = [
     "fastapi>=0.165.0,<1.0.0",

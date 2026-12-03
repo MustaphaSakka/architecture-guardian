@@ -502,7 +502,7 @@ Pendant l'implémentation :
 | Disponibilité d'un runner/registry GitLab | En attente | Confirmer avant M8 ; ne bloque pas M1-M7 |
 | Authentification de l'API REST | Hors M6 | À décider avant toute exposition réseau non locale |
 | Rapport HTML dérivé | Différé (ADR-009 amendé par ADR-012) | Markdown livré au M6 ; HTML à étudier ultérieurement |
-| Politique de licence | En attente | Décider avant publication |
+| Politique de licence | Validée : Apache License 2.0 | `LICENSE` ajouté ; confirmer le titulaire exact (personne physique ou entité) avant publication |
 | Validation utilisateur M7 | En attente | Attendre la validation avant toute intervention M8 |
 | Audit RGAA complet | À faire | Contrastes, zoom/reflow, lecteurs d'écran ; axe-core seul ne certifie pas |
 

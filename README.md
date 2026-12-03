@@ -222,6 +222,7 @@ Versions vérifiées sur PyPI et la documentation officielle le **29/11/2026**. 
 | Document | Contenu |
 |---|---|
 | [CLAUDE.md](CLAUDE.md) | Instructions permanentes pour Claude Code |
+| [LICENSE](LICENSE) | Apache License 2.0 — texte officiel et mention de copyright |
 | [docs/architecture/architecture.md](docs/architecture/architecture.md) | Architecture logicielle, diagrammes C4, flux et extensions |
 | [docs/specifications/mvp.md](docs/specifications/mvp.md) | Périmètre fonctionnel et technique du MVP |
 | [docs/rules.md](docs/rules.md) | Format YAML, catalogue, statuts, quality gate et extension |
@@ -652,10 +653,63 @@ hors périmètre à ce stade.
 - Les contrôles axe-core sont automatisés et ciblés ; un audit RGAA manuel (contrastes, zoom/reflow, lecteur d'écran) reste à effectuer.
 - Le provider IA mock est la référence reproductible ; le provider OpenCode Go réel n'a pas été validé en live.
 - Le test de protection symlink est ignoré sous Windows sans privilège de création de lien symbolique ; il est exécuté dans le conteneur Linux.
-- La politique de licence reste à définir.
+- Le WAR Structurizr et le JRE embarqués dans l'image Docker restent soumis à leurs
+  propres conditions d'utilisation ; ils ne sont pas couverts par la licence du dépôt.
 
 ---
 
 ## 12. Licence
 
-À définir. Aucune licence n'est appliquée à ce stade.
+Architecture Guardian est distribué sous **Apache License 2.0**.
+
+- Texte complet : [LICENSE](LICENSE)
+- Référence officielle : <https://www.apache.org/licenses/LICENSE-2.0>
+
+### Droits accordés
+
+La licence autorise :
+
+- l'utilisation personnelle et professionnelle ;
+- l'utilisation commerciale, y compris l'intégration dans des produits propriétaires et
+  des offres SaaS ;
+- la modification du code ;
+- la redistribution en source ou sous forme compilée ;
+- le bénéfice de la concession de brevets prévue par Apache 2.0.
+
+### Obligations
+
+Toute redistribution ou modification doit respecter les conditions de la licence,
+notamment :
+
+- fournir une copie de la licence Apache 2.0 aux destinataires ;
+- conserver les mentions de copyright, de brevets, de marques et d'attribution ;
+- signaler de manière visible les fichiers modifiés ;
+- inclure les éventuels textes `NOTICE` applicables ;
+- ne pas utiliser les marques ou noms du projet pour suggérer une approbation.
+
+### Absence de garantie
+
+Le logiciel est fourni **« AS IS »**, sans garantie expresse ou implicite, y compris sans
+garantie de qualité marchande, d'adéquation à un usage particulier ou d'absence de
+contrefaçon. Les auteurs et contributeurs ne sont pas responsables des dommages liés à
+son utilisation, conformément aux sections 7 et 8 de la licence.
+
+### Portée et transparence
+
+Apache 2.0 est une licence **permissive**. Elle n'empêche pas des tiers, y compris des
+concurrents, de modifier, distribuer ou commercialiser une version dérivée du projet.
+Architecture Guardian ne revendique aucune exclusivité ni protection contre ce type
+d'usage ; la licence organise les droits et obligations, pas une barrière commerciale.
+
+### Titulaire et dépendances tierces
+
+- **Copyright :** © 2026 Mustapha SAKKA, auteur des commits du dépôt.
+  **Point à confirmer avant publication :** la titularité exacte (personne physique,
+  employeur ou entité juridique) doit être validée ; aucune autre entité n'est affirmée.
+- **NOTICE :** aucun fichier `NOTICE` n'est ajouté. Aucun texte `NOTICE` tiers n'a été
+  identifié dans le dépôt ou dans le WAR Structurizr examiné. Les dépendances conservent
+  leurs propres licences (MIT, BSD, ISC, Apache-2.0) ; `axe-core` (MPL-2.0) est une
+  dépendance de développement et n'est pas distribuée dans le bundle de production.
+- **Image Docker :** le WAR Structurizr et le JRE OpenJDK 21 embarqués dans l'image
+  applicative ne sont pas couverts par la licence de ce dépôt. Leurs propres conditions
+  d'utilisation s'appliquent à ces composants.

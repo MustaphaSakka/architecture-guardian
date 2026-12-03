@@ -638,7 +638,7 @@ Sections obligatoires :
 | Persistance | Aucune dans le MVP | **Validé** | Backend et frontend sans stockage |
 | Architecture Drift | Hors MVP, évolution prévue | **Planifié / hors MVP** | Aucun code livré |
 | Agent utilisant MCP | Évolution future | **Non implémenté** | Aucun code livré |
-| Licence | À définir | **En attente de décision** | Aucune licence appliquée |
+| Licence | Apache License 2.0 | **Validée** | `LICENSE` et section README ; titulaire exact à confirmer avant publication |
 
 ---
 
