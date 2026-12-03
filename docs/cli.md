@@ -109,18 +109,19 @@ committer la clé.
 
 ## 6. Docker
 
-Le entry point est installé dans l'image M6 :
+Le entry point est installé dans l'image applicative (tag libre, par exemple
+`architecture-guardian:local`) :
 
 ```powershell
-docker run --rm architecture-guardian:m6 architecture-guardian load workspace.dsl
-docker run --rm architecture-guardian:m6 architecture-guardian evaluate workspace.dsl --format json
-docker run --rm architecture-guardian:m6 architecture-guardian analyze workspace.dsl --no-ai
+docker run --rm architecture-guardian:local architecture-guardian load workspace.dsl
+docker run --rm architecture-guardian:local architecture-guardian evaluate workspace.dsl --format json
+docker run --rm architecture-guardian:local architecture-guardian analyze workspace.dsl --no-ai
 ```
 
 Pour le serveur REST :
 
 ```powershell
-docker run --rm -p 127.0.0.1:8000:8000 architecture-guardian:m6
+docker run --rm -p 127.0.0.1:8000:8000 architecture-guardian:local
 ```
 
 ---

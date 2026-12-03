@@ -29,7 +29,8 @@ Le modèle C4 interne M2 conserve `linked_relationship_id`, les tags et les iden
 - **Application** : port `RuleCatalogLoader`, use case `EvaluateArchitecture`, service `QualityGateEvaluator`.
 - **Infrastructure** : chargement PyYAML, validation Pydantic, registre `rule_type → évaluateur`.
 - **Bootstrap** : `create_evaluate_architecture`.
-- Aucune interface REST/MCP/CLI métier en M3.
+- Aucune interface REST/MCP/CLI métier en M3. État au M3 uniquement : les interfaces
+  livrées depuis M5/M6 réutilisent ce moteur, sans logique métier dupliquée.
 
 ### Catalogue et extensibilité
 

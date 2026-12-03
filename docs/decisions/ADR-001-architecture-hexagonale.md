@@ -5,6 +5,10 @@
 - **Portée :** architecture logicielle globale
 - **Décideurs :** équipe Architecture Guardian
 
+> **Amendement M7 (2026-12-03) :** l'interface web Vue.js est un **client externe** de
+> l'API REST. Elle ne constitue pas une couche du cœur hexagonal Python et ne doit
+> contenir aucune logique métier. Voir ADR-013.
+
 ---
 
 ## Contexte

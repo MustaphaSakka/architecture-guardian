@@ -1,7 +1,8 @@
 # Spécification du MVP — Architecture Guardian
 
-> **Statut :** spécification de cadrage du Milestone 0, mise à jour après le M6. Les Milestones 1 à 6 sont réalisés ; le M5 fournit le serveur MCP stdio, le M6 fournit l'API REST, la CLI et le reporting JSON/Markdown. Le test live OpenCode Go n'a pas été exécuté faute de clé. Le Milestone 7 n'est pas démarré.
-> Les choix techniques sont marqués selon leur statut : **Validé**, **Validé sous réserve**, **À vérifier**, **En attente de décision**.
+> **Statut :** spécification de cadrage du Milestone 0, **mise à jour après le M7**. Les Milestones 1 à 6 sont terminés et validés ; le M7 (interface web Vue.js) est réalisé et validé techniquement, avec validation utilisateur finale en attente. Le test live OpenCode Go n'a pas été exécuté faute de clé.
+>
+> Les choix techniques sont marqués selon leur statut : **Validé**, **Validé techniquement (validation utilisateur en attente)**, **Implémenté (live non exécuté)**, **Planifié**, **Différé**, **En attente de décision**.
 
 ---
 
@@ -17,7 +18,8 @@ Le MVP doit permettre à un architecte de :
 6. obtenir une analyse qualitative optionnelle via OpenCode Go et DeepSeek V4.1 Flash ;
 7. comparer deux modèles de manière déterministe (différé) ;
 8. utiliser les mêmes fonctionnalités via REST, MCP et CLI ;
-9. exécuter les contrôles dans GitLab CI/CD.
+9. consulter et piloter le parcours via une interface web ;
+10. exécuter les contrôles dans GitLab CI/CD (planifié, M8).
 
 ### Hors périmètre
 
@@ -45,7 +47,9 @@ Le MVP doit permettre à un architecte de :
 
 ### F1 — Chargement et validation Structurizr
 
-- Accepter un DSL inline ou une référence logique à un fichier `.dsl`.
+- Accepter une référence logique à un fichier `.dsl`. **Le DSL inline n'est pas exposé
+  par les interfaces livrées** : REST refuse tout upload ou contenu inline et le port
+  `ArchitectureLoader` ne reçoit qu'un chemin logique.
 - Résoudre les références uniquement dans les racines allowlistées (`architecture/` par défaut).
 - Refuser les chemins absolus, la traversée `..`, les symlinks hors racine et les extensions non autorisées.
 - Exécuter l'outil officiel Structurizr :
@@ -138,6 +142,8 @@ Le MVP doit permettre à un architecte de :
 
 ### F8 — Comparaison déterministe
 
+**Statut : conçu, non implémenté (différé).**
+
 - Comparer deux modèles C4 chargés.
 - Privilégier les identifiants stables (`architecture.id`, puis identifiant Structurizr).
 - Utiliser une clé naturelle en repli.
@@ -150,12 +156,30 @@ Le MVP doit permettre à un architecte de :
 
 ### F9 — GitLab CI/CD
 
+**Statut : planifié (M8), non implémenté.**
+
 - Lint, tests, validation, rapport.
 - Analyse IA optionnelle.
 - Artifacts JSON/Markdown.
 - Quality gate.
 - Aucun secret dans les logs ou artifacts.
 - Validation locale possible avant l'intégration distante.
+
+### F10 — Interface web
+
+**Statut : implémenté et validé techniquement au M7 ; validation utilisateur en attente.**
+
+- Application Vue.js 3 + TypeScript strict, servie par Vite en développement et Nginx en
+  conteneur.
+- Consommation exclusive de l'API REST ; aucune règle métier, aucun calcul de statut et
+  aucun Quality Gate dans le navigateur.
+- Parcours : Dashboard → Architecture (chargement, exploration C4) → Évaluation M3 →
+  Analyse M4 → Rapport.
+- Affichage séparé M3/M4 ; une analyse M4 non aboutie est présentée comme partielle.
+- Export JSON/Markdown généré par le backend ; pas de persistance ni d'historique.
+- État de session Pinia non persisté.
+- Tests Vitest/Vue Test Utils et contrôles axe-core ciblés.
+- Limites : pas d'authentification, pas de multi-utilisateur, pas d'audit RGAA manuel.
 
 ---
 
@@ -365,12 +389,15 @@ Le champ `grounded` n'est jamais produit par le modèle. `status`, `metadata`, `
 
 ---
 
-## 8. Contrat de comparaison
+## 8. Contrat de comparaison — **conçu, non implémenté**
+
+> **Statut :** aucun type, cas d'utilisation, endpoint REST, outil MCP ou commande CLI de
+> comparaison n'existe dans le code. Cette section décrit la cible conceptuelle.
 
 ### Principes
 
 - Comparaison structurelle et déterministe, sans IA et sans analyse sémantique.
-- Le même cas d'utilisation `CompareArchitectures` est utilisé par REST (`POST /compare`), MCP (`compare_architectures`) et la CLI (`compare`).
+- Le même cas d'utilisation `CompareArchitectures` *serait* utilisé par REST (`POST /compare`), MCP (`compare_architectures`) et la CLI (`compare`).
 - Les identifiants stables sont privilégiés pour éviter de transformer un renommage en suppression + création.
 - Aucune paire ambiguë n'est fusionnée silencieusement.
 
@@ -584,26 +611,33 @@ Sections obligatoires :
 | Sortie structurée | JSON + Pydantic strict ; `response_format` optionnel | **Implémenté** | JSON Schema non supposé ; test live `response_format` à faire |
 | MCP SDK | `mcp` 2.3.0, `MCPServer`, stdio | **Validé** | API v2, `ToolAnnotations`, `ToolError` et client stdio testés au M5 |
 | CLI | `argparse`, entry point `architecture-guardian` | **Validé** | Commandes load/evaluate/analyze testées au M6 |
-| Reporting | JSON `schema_version` 1.0 + Markdown | **Validé** | `ReportDocument`, renderers et tests de contrat au M6 |
+| Reporting | JSON `schema_version` 1.1 + Markdown | **Validé** | `ReportDocument`, renderers et tests de contrat au M6 ; 1.1 additif au M7 |
 | Format lisible | Markdown (HTML différé) | **Validé** | ADR-012 ; ADR-009 amendé |
-| Tests | pytest 9.2.0, pytest-asyncio 1.5.0 | **Validé** | Installés et exécutés au M1 |
+| Frontend | Vue.js 3.5, TypeScript 5.9 strict, Vite 8 | **Validé techniquement** | M7 ; validation utilisateur en attente |
+| État / UI frontend | Pinia 3, Vue Router 4, Tailwind CSS 4, Lucide | **Validé techniquement** | M7 |
+| Tests frontend | Vitest 5, Vue Test Utils, axe-core | **Validé techniquement** | 54 fichiers, 244 tests ; audit RGAA manuel à faire |
+| Serving frontend | Nginx same-origin, proxy `/api` et `/health` | **Validé techniquement** | Intégration Docker testée au M7 |
+| Tests | pytest 9.2.0, pytest-asyncio 1.5.0 | **Validé** | Backend `258 passed, 2 skipped` ; frontend 244 tests |
 | Client de test | httpx2 2.16.2 | **Validé** | Starlette 1.10 déprécie httpx pour son TestClient |
 | Qualité | Ruff 0.17.6, MyPy 2.4.1 | **Validé** | Installés et exécutés au M1 |
 | PyYAML | 6.0.4 | **Validé** | Chargement et validation du catalogue au M3 |
 | Moteur de règles | 8 règles, 5 statuts, relations explicites/implicites | **Validé** | Implémenté et testé au M3 |
 | Quality gate | `CRITICAL` + `HIGH` bloquants dans la politique projet | **Validé** | Implémenté et testé au M3 |
-| Docker | Image Python 3.13 + JRE 21 + war + règles + CLI | **Validé** | Image construite, lancée et testée aux M2/M3/M4/M5/M6 |
-| GitLab CI | Pipeline complète | **En attente** | Runner/registry à confirmer au M8 ; ne bloque pas M1-M7 |
+| Docker backend | Image Python 3.13 + JRE 21 + war + règles + CLI + MCP | **Validé** | Image construite, lancée et testée aux M2/M3/M4/M5/M6/M7 |
+| Docker frontend | Build Vite multi-stage + Nginx 1.27 | **Validé techniquement** | Image construite et intégrée à l'API au M7 |
+| GitLab CI | Pipeline complète | **Planifié** | Runner/registry à confirmer au M8 ; ne bloque pas M1-M7 |
 | Règles YAML enrichies | Métadonnées complètes | **Validé** | Demande explicite |
 | IA opt-in | Désactivée par défaut | **Validé** | Implémenté au M4 |
 | Appel direct sans agent | MVP | **Validé** | HTTP Chat Completions, sans framework d'agents |
 | Comparaison déterministe | Ajout / suppression / modification | **Différé** | Non implémenté à ce stade |
 | Stratégie de matching | `architecture.id`, puis identifiant Structurizr, puis clé naturelle ; `possible_renames` pour les cas ambigus | **Conçu** | Documentée en section 8 ; implémentation ultérieure |
 | Endpoint REST `/compare` | Conçu | **Différé** | Parité REST / MCP / CLI prévue ; non implémenté |
-| Appels IA réels | Aucun appel live exécuté | **Validé** | Mode mock pour M1-M6 ; test `live_ai` opt-in non exécuté faute de clé |
-| Persistance | Aucune dans le MVP | **Validé** | Mission |
-| Architecture Drift | Hors MVP, évolution prévue | **Validé** | Demande explicite |
-| Agent utilisant MCP | Évolution future, non implémentée | **Validé** | Demande explicite |
+| Appels IA réels | Aucun appel live exécuté | **Partiellement validé** | Mode mock et désactivé pour M4/M7 ; test `live_ai` non exécuté faute de clé |
+| Interface web | Vue.js 3 + TypeScript, REST uniquement | **Validé techniquement** | M7 ; validation utilisateur en attente |
+| Authentification / multi-utilisateur | Absente | **Non implémenté** | Hors M6/M7 ; nécessaire avant exposition réseau |
+| Persistance | Aucune dans le MVP | **Validé** | Backend et frontend sans stockage |
+| Architecture Drift | Hors MVP, évolution prévue | **Planifié / hors MVP** | Aucun code livré |
+| Agent utilisant MCP | Évolution future | **Non implémenté** | Aucun code livré |
 | Licence | À définir | **En attente de décision** | Aucune licence appliquée |
 
 ---
@@ -619,10 +653,11 @@ Sections obligatoires :
 | 5 | Obtenir une analyse qualitative via OpenCode Go / DeepSeek, ou le mock | M4 |
 | 6 | Obtenir un rapport consolidé JSON/Markdown | M6 |
 | 7 | Exécuter le chargement, l'évaluation et l'analyse via MCP | M5 |
-| 8 | Exécuter les contrôles déterministes dans GitLab CI/CD | M8 |
-| 9 | Lancer l'ensemble localement avec une documentation claire | M1 → M6 |
-| 10 | Exécuter tous les tests sans API externe | M1 → M6 |
+| 8 | Exécuter les contrôles déterministes dans GitLab CI/CD | M8 — planifié |
+| 9 | Lancer l'ensemble localement avec une documentation claire | M1 → M7 — satisfait |
+| 10 | Exécuter tous les tests sans API externe | M1 → M7 — satisfait |
 | 11 | Comparer deux modèles de manière déterministe | Différé |
+| 12 | Consulter et piloter le parcours via une interface web | M7 — validé techniquement, validation utilisateur en attente |
 
 ---
 
@@ -635,15 +670,20 @@ Sections obligatoires :
 - **Reproductibilité :** `uv.lock`, version Structurizr épinglée, image Docker versionnée.
 - **Portabilité :** Windows et Linux ; chemins avec espaces gérés par listes d'arguments.
 - **Maintenabilité :** typage strict, Ruff, MyPy, tests, ADR.
+- **Accessibilité :** interface web avec rôles ARIA, navigation clavier, lien d'évitement et
+  contrôles axe-core ciblés. Un audit RGAA manuel reste à effectuer.
+- **Déploiement :** backend et frontend conteneurisés ; ports publiés sur la boucle locale ;
+  Nginx same-origin ; aucune authentification à ce stade.
 
 ---
 
 ## 15. Références
 
-- [Architecture cible](../architecture/architecture.md)
+- [Architecture logicielle](../architecture/architecture.md)
 - [API REST](../rest-api.md)
 - [CLI](../cli.md)
 - [Reporting](../reporting.md)
+- [Interface web](../frontend.md)
 - [Roadmap](../roadmap.md)
 - [ADR](../decisions/)
 - [CLAUDE.md](../../CLAUDE.md)

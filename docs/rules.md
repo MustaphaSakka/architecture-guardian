@@ -1,6 +1,7 @@
 # Moteur de règles déterministe
 
-> **Statut :** implémenté et validé au Milestone 3. Aucune règle ne dépend de l'IA.
+> **Statut :** implémenté et validé au Milestone 3 ; catalogue inchangé après M3. Aucune
+> règle ne dépend de l'IA. Le moteur est exposé par REST, MCP, CLI et l'interface web M7.
 
 ## 1. Objectif
 
@@ -21,7 +22,9 @@ Use case EvaluateArchitecture
 - **Application** : `EvaluateArchitecture`, port `RuleCatalogLoader`, `QualityGateEvaluator`.
 - **Infrastructure** : PyYAML, validation Pydantic, registre `rule_type → évaluateur`.
 - **Bootstrap** : `create_evaluate_architecture`.
-- Aucune interface REST/MCP/CLI métier en M3.
+- Le moteur est exposé depuis le M5/M6 via MCP, REST et la CLI. Ces interfaces appellent le
+  use case `EvaluateArchitecture` et ne dupliquent aucune règle ; l'interface web M7
+  consomme uniquement REST.
 
 ## 3. Statuts
 
@@ -215,4 +218,6 @@ uv run mypy src tests
 - Les règles travaillent sur le modèle C4 interne, pas sur le DSL brut.
 - Les relations implicites sont exclues par défaut des règles de relations.
 - Le catalogue YAML est une configuration de confiance, mais il est validé strictement avant exécution.
-- Aucun endpoint REST, MCP ou CLI définitive n'est exposé en M3.
+- Le catalogue et les résultats M3 sont inchangés depuis le M3. Ils sont désormais exposés
+  par REST (`/api/v1/architectures/evaluate`), MCP (`evaluate_architecture`), la CLI
+  (`evaluate`) et l'interface web M7, sans duplication de logique.

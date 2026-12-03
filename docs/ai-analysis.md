@@ -1,6 +1,10 @@
 # Analyse IA optionnelle — M4
 
-> **Statut :** implémenté et validé au M4. L'intégration réelle OpenCode Go n'a pas été exécutée en live faute de clé `OPENCODE_API_KEY`. Le mode mock, le mode désactivé, le grounding et les tests hors réseau sont opérationnels.
+> **Statut :** implémenté et validé hors live au M4. L'intégration réelle OpenCode Go n'a
+> pas été exécutée en live faute de clé `OPENCODE_API_KEY`. Le mode mock, le mode désactivé,
+> le grounding et les tests hors réseau sont opérationnels. M4 est exposé par la CLI, MCP
+> et REST, et affiché séparément par l'interface web M7. **Le provider live reste non
+> validé ; le mock est la référence reproductible.**
 
 ---
 
@@ -362,13 +366,13 @@ Tests hors réseau :
 - mesure exacte de `context_characters` et propagation provider / use case ;
 - diagnostics de troncature : `finish_reason=length`, usage, `reasoning_tokens`, longueurs de contenu et de raisonnement.
 
-Commandes exécutées au 2026-12-02 (incluant la non-régression M6) :
+Derniers résultats connus : pytest rejoué le 03/12/2026 ; Ruff et MyPy au 02/12/2026.
 
 ```text
-uv run pytest                        → 256 passed, 2 skipped
+uv run pytest                        → 258 passed, 2 skipped (03/12/2026)
 uv run ruff check .                  → All checks passed
-uv run ruff format --check .         → 195 files already formatted
-uv run mypy src tests                → Success: no issues found in 170 source files
+uv run ruff format --check .         → All files already formatted
+uv run mypy src tests                → Success: no issues found
 ```
 
 Le test live OpenCode Go est ignoré faute de clé et d'activation explicite.
@@ -418,7 +422,7 @@ Aucun benchmark live n'a été exécuté à ce stade.
 ## 15. Références
 
 - [ADR-004](decisions/ADR-004-integration-ia-anthropic.md)
-- [Architecture cible](architecture/architecture.md)
+- [Architecture logicielle](architecture/architecture.md)
 - [Spécification MVP](specifications/mvp.md)
 - [Documentation du moteur de règles](rules.md)
 - [Documentation OpenCode Go](https://opencode.ai/docs/console/go/)

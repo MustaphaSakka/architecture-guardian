@@ -5,6 +5,10 @@
 - **Portée :** analyse qualitative optionnelle
 - **Décideurs :** équipe Architecture Guardian
 
+> **Note :** le nom de fichier `ADR-004-integration-ia-anthropic.md` est conservé pour
+> préserver l'historique et les liens. La décision courante porte bien sur **OpenCode Go
+> et DeepSeek V4.1 Flash**, et remplace la décision Anthropic initiale.
+
 ---
 
 ## Contexte

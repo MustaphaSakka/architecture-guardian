@@ -1,7 +1,7 @@
 # ADR-009 — Rapport JSON canonique et HTML dérivé
 
-- **Statut :** Accepté — amendé par ADR-012 pour le M6
-- **Date :** 2026-11-29 (amendement M6 : 2026-12-02)
+- **Statut :** Accepté — amendé par ADR-012 pour le M6, puis complété par l'amendement M7
+- **Date :** 2026-11-29 (amendement M6 : 2026-12-02 ; amendement M7 : 2026-12-03)
 - **Portée :** reporting et traçabilité
 - **Décideurs :** équipe Architecture Guardian
 
@@ -9,6 +9,15 @@
 > HTML. Le JSON reste le format canonique et versionné par `schema_version`. Le HTML
 > dérivé reste une évolution possible, mais n'est pas implémenté en M6. Les sections
 > M3 et M4 restent strictement séparées.
+
+> **Amendement M7 (2026-12-03) :** le contrat JSON livré est `schema_version` **1.1**.
+> Il diffère de la structure initialement envisagée ci-dessous : il ne contient ni
+> `report_id`, ni `report hash`, ni section `comparison`, ni sections séparées
+> `recommendations` / `synthesis` / `metadata`. Le rapport réel contient
+> `schema_version`, `generated_at`, `application`, `analysis_type`, `architecture`
+> (identité, `source_path`, compteurs, vues, éléments et relations), `structurizr_version`,
+> `mapping_diagnostics`, `deterministic_validation` et `ai_analysis`. Aucune persistance
+> n'existe. Le HTML dérivé reste non implémenté.
 
 ---
 

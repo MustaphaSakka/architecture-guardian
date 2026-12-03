@@ -1,6 +1,8 @@
 # Serveur MCP — M5
 
-> **Statut :** implémenté et testé au M5. Transport `stdio` uniquement. Le SDK officiel `mcp` 2.3.0 est utilisé via `MCPServer`.
+> **Statut :** implémenté et validé au M5. Transport `stdio` uniquement. Le SDK officiel
+> `mcp` 2.3.0 est utilisé via `MCPServer`. Les M6 et M7 ne modifient pas les contrats MCP :
+> l'interface web M7 consomme REST, pas MCP.
 
 ---
 
@@ -148,13 +150,13 @@ uv run python -m architecture_guardian.mcp_server
 
 Le serveur attend le protocole MCP sur `stdin`/`stdout`. Il ne faut pas le lancer manuellement pour une utilisation interactive sans client MCP.
 
-Dans l'image Docker M5 :
+Dans l'image Docker applicative (tag libre, par exemple `architecture-guardian:local`) :
 
 ```powershell
-docker run --rm -i architecture-guardian:m5 python -m architecture_guardian.interfaces.mcp
+docker run --rm -i architecture-guardian:local python -m architecture_guardian.interfaces.mcp
 ```
 
-Cette commande a été testée avec un client MCP stdio réel dans le conteneur.
+Cette commande a été testée avec un client MCP stdio réel dans les conteneurs M5 à M7.
 
 ---
 
@@ -277,8 +279,9 @@ uv lock --check
 
 - Transport `stdio` uniquement ; aucun serveur MCP HTTP/SSE.
 - Aucune persistance de rapport, donc pas de `get_analysis_report`.
-- `compare_architectures` n'est pas exposé dans cette itération M5.
-- La comparaison et le reporting restent des évolutions ultérieures.
+- `compare_architectures` n'est pas exposé ; la comparaison reste une évolution différée.
+- Le reporting est livré au M6 pour REST et la CLI, et consommé par l'interface web M7 ;
+  il n'est pas exposé comme outil MCP.
 - `analyze_architecture` recharge et réévalue le workspace à chaque appel.
 - L'analyse IA reste optionnelle et dépend de la configuration M4.
 - Les annotations déclarent `openWorldHint=False` conformément à la politique projet ; l'accès IA est désactivé par défaut et ne modifie jamais l'architecture.
@@ -290,7 +293,7 @@ uv lock --check
 ## 10. Références
 
 - [ADR-005](decisions/ADR-005-serveur-mcp.md)
-- [Architecture cible](architecture/architecture.md)
+- [Architecture logicielle](architecture/architecture.md)
 - [Spécification MVP](specifications/mvp.md)
 - [Documentation de l'analyse IA](ai-analysis.md)
 - [SDK MCP Python](https://github.com/modelcontextprotocol/python-sdk)

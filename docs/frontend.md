@@ -1,7 +1,27 @@
 # Interface web — M7
 
-> **Statut :** interface Vue.js 3 réalisée et testée techniquement au M7. La validation
-> utilisateur finale reste à effectuer. Le backend M1–M6 est inchangé.
+> **Statut :** interface Vue.js 3 réalisée et validée techniquement au M7. La **validation
+> utilisateur finale reste à effectuer**. Les fonctionnalités backend M1–M6 sont
+> inchangées ; le contrat REST gagne seulement `schema_version` 1.1, de façon additive.
+>
+> **Décision d'architecture :** [ADR-013](decisions/ADR-013-interface-web-m7.md) —
+> interface SPA consommant REST, état de session non persisté, export généré par le
+> backend et déploiement Nginx same-origin.
+
+## 0. Fonctionnalités et statut réel
+
+| Fonctionnalité | Statut |
+|---|---|
+| Dashboard et parcours guidé | **Implémenté et testé** |
+| Chargement et exploration C4 | **Implémenté et testé** |
+| Évaluation M3 et Quality Gate | **Implémenté et testé** |
+| Analyse M4 consultative | **Implémenté et testé** (mock et désactivé) |
+| Rapport consolidé et export JSON/Markdown | **Implémenté et testé** |
+| Déploiement Nginx same-origin | **Implémenté et testé** |
+| Analyse OpenCode Go live | **Non validé** : dépend d'une clé et d'un test live |
+| Authentification, comptes, rôles | **Non implémenté** |
+| Persistance, historique, comparaison | **Non implémenté** |
+| Audit RGAA manuel complet | **À faire** |
 
 ---
 
@@ -130,7 +150,7 @@ docker compose up --build
 - fallback SPA vers `index.html` ;
 - `proxy_read_timeout` porté à 330 s pour l'analyse M4 ;
 - en-têtes `X-Content-Type-Options`, `X-Frame-Options` et `Referrer-Policy` ;
-- l'image backend M6 et le service `api` ne sont pas modifiés.
+- l'image backend et le service `api` ne sont pas modifiés par le frontend.
 
 Validation ciblée réalisée avec une image backend construite depuis le code courant :
 
@@ -146,7 +166,7 @@ Validation ciblée réalisée avec une image backend construite depuis le code c
 - `vue-tsc --noEmit` : OK.
 - ESLint : OK.
 - Prettier `--check` : OK.
-- Vitest complet : 54 fichiers, 244 tests réussis.
+- Vitest complet : 54 fichiers, 244 tests réussis (vérifié le 03/12/2026).
 - Build Vite de production : OK.
 - Image web Nginx : construite et validée.
 - axe-core : tests ciblés sur le dashboard, l'explorateur C4, M3, M4 et le rapport.

@@ -1,7 +1,8 @@
-# Architecture cible — Architecture Guardian
+# Architecture logicielle — Architecture Guardian
 
-> **Statut :** architecture cible validée au Milestone 0. Les Milestones 1 à 6 sont réalisés ; le M5 fournit le serveur MCP stdio, et le M6 fournit l'API REST, la CLI et le reporting JSON/Markdown. Le Milestone 7 n'est pas démarré.
-> Les choix marqués « à vérifier » ou « sous réserve » doivent être confirmés aux milestones concernés.
+> **Statut :** architecture de référence validée au Milestone 0, **mise à jour pour décrire l'état livré après le M7**. Les Milestones 1 à 7 sont implémentés : M2 (Structurizr et modèle C4), M3 (moteur de règles), M4 (analyse IA optionnelle), M5 (serveur MCP stdio), M6 (REST, CLI, reporting) et M7 (interface web Vue.js).
+>
+> Cette page décrit en priorité **ce qui existe réellement dans le code**. Les éléments conçus mais non implémentés (comparaison d'architectures, Architecture Drift, agent MCP) sont explicitement marqués **Planifié** ou **Différé**.
 
 ---
 
@@ -15,7 +16,8 @@
 - Produire un rapport JSON canonique et un rapport Markdown lisible ; le HTML est différé.
 - Fournir une analyse qualitative optionnelle via OpenCode Go et DeepSeek V4.1 Flash, sans jamais remplacer les contrôles déterministes.
 - Exposer les mêmes cas d'utilisation via REST, MCP et CLI.
-- Intégrer les contrôles dans GitLab CI/CD.
+- Fournir une interface web de consultation et de pilotage, consommant uniquement l'API REST.
+- Intégrer les contrôles dans GitLab CI/CD (M8, planifié).
 
 ### Contraintes
 
@@ -42,12 +44,16 @@ C4Context
   System_Ext(opencode, "API OpenCode Go", "Analyse qualitative optionnelle via DeepSeek V4.1 Flash")
   System_Ext(gitlab, "GitLab CI", "Exécution automatisée des contrôles et publication des rapports")
 
-  Rel(architect, guardian, "Utilise via REST, MCP ou CLI")
+  Rel(architect, guardian, "Utilise via l'interface web, REST, MCP ou CLI")
   Rel(mcp_client, guardian, "Appelle les outils MCP en lecture seule")
   Rel(guardian, structurizr, "Valide le DSL et exporte le workspace en JSON")
   Rel(guardian, opencode, "Appel Chat Completions unique, uniquement si l'IA est activée")
-  Rel(gitlab, guardian, "Exécute validate, analyze et report")
+  Rel(gitlab, guardian, "Exécute validate, analyze et report (M8, planifié)")
 ```
+
+**État réel :** l'interface web, REST, MCP et CLI sont livrés. L'intégration GitLab CI/CD
+reste planifiée (M8). L'appel OpenCode Go est implémenté mais n'a pas été validé en live ;
+le mode mock est la référence reproductible.
 
 ---
 
@@ -59,26 +65,28 @@ C4Container
 
   Person(architect, "Architecte", "Utilisateur principal")
 
-  Container(rest, "API REST", "FastAPI", "Expose les cas d'utilisation en HTTP/JSON")
+  Container(web, "Interface web", "Vue.js 3, TypeScript, Nginx", "Dashboard, exploration C4, M3, M4, rapport et export")
+  Container(rest, "API REST", "FastAPI", "Expose les cas d'utilisation en HTTP/JSON ou Markdown")
   Container(mcp, "Serveur MCP", "SDK MCP Python (MCPServer, stdio)", "Expose les cas d'utilisation aux clients MCP")
   Container(cli, "CLI", "Python", "Exécution locale et CI")
 
-  Container(core, "Cœur applicatif", "Python", "Domaine, cas d'utilisation, ports, services")
+  Container(core, "Cœur applicatif", "Python", "Domaine, cas d'utilisation, ports, services, reporting")
 
-  Container(files, "Fichiers", "Système de fichiers", "Workspaces DSL, règles YAML, rapports JSON/Markdown")
+  Container(files, "Fichiers", "Système de fichiers", "Workspaces DSL, règles YAML, rapports générés à la demande")
 
   System_Ext(structurizr, "Structurizr", "Validation et export JSON")
   System_Ext(opencode, "API OpenCode Go", "Analyse IA optionnelle")
 
-  Rel(architect, rest, "Appels HTTP")
+  Rel(architect, web, "Navigateur")
   Rel(architect, mcp, "Outils MCP")
   Rel(architect, cli, "Commandes")
+  Rel(web, rest, "Appels HTTP same-origin via Nginx")
   Rel(rest, core, "Appelle les cas d'utilisation")
   Rel(mcp, core, "Appelle les cas d'utilisation")
   Rel(cli, core, "Appelle les cas d'utilisation")
   Rel(core, structurizr, "Subprocess sans shell")
   Rel(core, opencode, "Chat Completions via httpx2, si activé")
-  Rel(core, files, "Lecture allowlistée / écriture des rapports")
+  Rel(core, files, "Lecture allowlistée ; aucun rapport persisté")
 ```
 
 ---
@@ -88,6 +96,7 @@ C4Container
 ```mermaid
 flowchart TB
   subgraph Interfaces
+    WEB[Interface web Vue.js]
     API[API REST FastAPI]
     MCP[Serveur MCP]
     CLI[CLI]
@@ -113,6 +122,7 @@ flowchart TB
     CONFIG[Configuration / logging]
   end
 
+  WEB --> API
   API --> UC
   MCP --> UC
   CLI --> UC
@@ -136,6 +146,7 @@ flowchart TB
 | **Application** | Cas d'utilisation, ports, orchestration, politiques | Appeler un adaptateur concret |
 | **Infrastructure** | Implémenter les ports : Structurizr, YAML, OpenCode Go, reporting, config, logging | Contenir des règles métier |
 | **Interfaces** | Valider les entrées, appeler les cas d'utilisation, mapper les sorties | Dupliquer une règle ou un calcul métier |
+| **Frontend** | Afficher et relayer les résultats REST ; conserver l'état de session uniquement | Calculer une règle, un statut, un gate ou reconstruire un rapport métier |
 | **Bootstrap** | Assembler les dépendances et les adaptateurs | Contenir de la logique métier |
 
 ### Règle de dépendance
@@ -151,58 +162,81 @@ interfaces ──► application ──► domain
 - L'application définit les ports ; l'infrastructure les implémente.
 - Les interfaces dépendent de l'application, jamais de l'infrastructure.
 - Le bootstrap est le seul composition root.
+- Le frontend M7 n'est pas une couche du cœur Python : c'est un client externe qui
+  consomme uniquement l'API REST. Il ne partage aucun type de domaine et ne duplique
+  aucune règle métier.
+- `tests/unit/test_architecture_imports.py` vérifie statiquement les règles d'import
+  entre `domain`, `application`, `infrastructure` et `interfaces`.
 
 ---
 
 ## 5. Modèle de domaine
 
-### Agrégat principal
+Le domaine est composé de `dataclasses` gelées, d'énumérations et de `Protocol`. Il
+n'utilise que la bibliothèque standard Python ; aucun modèle Pydantic n'y est défini.
 
-`ArchitectureModel` représente le workspace chargé :
+### Agrégat et modèle C4
 
-- `name`, `description`, `metadata` ;
-- `elements` : personnes, systèmes, containers, composants ;
-- `relationships` : source, destination, description, technologie, tags, propriétés ;
-- `views` : vues C4 présentes (system context, container, etc.) ;
-- `source` : provenance (workspace logique, hash, outil, version).
+- `Workspace` : racine d'agrégat chargée. Champs : `id` optionnel (`architecture.id`),
+  `name`, `description`, `model` (`ArchitectureModel`) et `metadata`.
+- `ArchitectureModel` : `elements`, `relationships`, `views`. Le constructeur vérifie
+  l'unicité des identifiants, la cohérence des parents/sources/destinations et des vues.
+- `Element` : `id` interne (égal à l'identifiant Structurizr au M2), `structurizr_id`,
+  `type`, `name`, `description`, `technology`, `tags`, `properties`, `parent_id`,
+  `architecture_id` optionnel, `instance_of_id`, `environment`, `location`, `instances`,
+  `instance_id`.
+- `Relationship` : `id`, `structurizr_id`, `source_id`, `destination_id`, `description`,
+  `technology`, `tags`, `properties`, `architecture_id`, `linked_relationship_id`.
+- `View` : `key`, `name`, `type`, `element_ids`, `relationship_ids`,
+  `software_system_id`, `container_id`, `environment`.
+- `ElementType` : `PERSON`, `SOFTWARE_SYSTEM`, `CONTAINER`, `COMPONENT`,
+  `DEPLOYMENT_NODE`, `CONTAINER_INSTANCE`.
+- `ViewType` : `SYSTEM_CONTEXT`, `CONTAINER`, `COMPONENT`, `DEPLOYMENT`.
+- `Diagnostic` : `code`, `severity`, `message`, `path`. Les codes sont des énumérations
+  stables (`MISSING_ARCHITECTURE_ID`, `MISSING_TECHNOLOGY`, `MISSING_DESCRIPTION`, etc.).
 
-### Value objects
-
-- `ElementId`, `RelationshipId`, `ViewKey` ;
-- `StableElementId` / `StableRelationshipId` : identité de comparaison avec provenance (`EXPLICIT_ID`, `STRUCTURIZR_ID`, `NATURAL_KEY`) ;
-- `ElementType` : `PERSON`, `SOFTWARE_SYSTEM`, `CONTAINER`, `COMPONENT`, `DEPLOYMENT_NODE`, `CONTAINER_INSTANCE` ;
-- `ViewType` : `SYSTEM_CONTEXT`, `CONTAINER`, `COMPONENT`, `DEPLOYMENT` ;
-- `Diagnostic` : code stable, sévérité, message, chemin JSON ;
-- `Technology`, `Protocol` ;
-- `Severity` : `INFO`, `LOW`, `MEDIUM`, `HIGH`, `CRITICAL` ;
-- `RuleId`, `RuleStatus` ;
-- `WorkspaceHash`.
+Il n'existe pas, dans le code actuel, de value objects séparés `Technology`, `Protocol`,
+`WorkspaceHash` ou `StableElementId`. L'identité stable est portée par le champ optionnel
+`architecture_id` des éléments et relations.
 
 ### Règles et résultats
 
-- `RuleDefinition` : métadonnées de la règle (id, name, description, version, owner, dates, standard, category, rule_type, severity, enabled, parameters, recommendation).
-- `Rule` : protocole d'évaluation pure, sans I/O.
-- `RuleResult` : rule_id, severity, status, message, élément/relation concerné, preuve, champs manquants, recommandation.
-- `ValidationReport` : résultats + synthèse + politique de qualité.
-
-### Analyse et rapport
-
-- `ArchitectureAnalysisRequest` : contexte typé, expurgé et borné (workspace, éléments, relations, résultats M3, avertissements).
-- `ArchitectureAnalysisReport` : statut, synthèse, évaluation globale, risques, recommandations, observations, hypothèses, informations manquantes, avertissements de contexte et de grounding, métadonnées.
-- `ArchitectureRisk` : identifiant, titre, description, sévérité, confiance, éléments/relations affectés, règles liées, preuves, recommandation, `grounded`.
-- `ArchitectureRecommendation` : identifiant, titre, description, priorité, risques/règles liés, références, preuves, `grounded`.
-- `EvidenceReference` : source (`MODEL_OBSERVATION` / `M3_RULE_RESULT` / `AI_INFERENCE`), description, élément, relation, règle.
-- `ArchitectureComparison` : éléments et relations ajoutés, supprimés, modifiés, ainsi que les `possible_renames` ambigus.
-
-### Règles et évaluation
-
-- `RuleDefinition` : métadonnées YAML normalisées, sévérité, activation, paramètres.
-- `Rule` : protocole d'évaluation pure.
-- `RuleResult` : statut, sévérité, message, recommandation, findings et contexte.
-- `Finding` : sujet `ELEMENT`, `RELATIONSHIP`, `ARCHITECTURE` ou `RULE`.
-- `RelationshipOrigin` / `RelationshipScope` : explicite, implicite, déploiement, toutes.
+- `RuleDefinition` : métadonnées de la règle (id, name, description, version, owner,
+  dates, standard, category, rule_type, severity, enabled, parameters, recommendation).
+- `Rule` : `Protocol` d'évaluation pure, sans I/O.
+- `RuleResult` : statut, sévérité, message, description, recommandation,
+  `element_ids`, `relationship_ids`, `context`, `findings`.
+- `Finding` : sujet `ELEMENT`, `RELATIONSHIP`, `ARCHITECTURE` ou `RULE`, identifiant,
+  message et contexte.
+- `RelationshipOrigin` / `RelationshipScope` : explicite, implicite, déploiement,
+  inconnue / explicite, implicite, déploiement, toutes.
 - `QualityGatePolicy` / `QualityGateResult` : politique et décision de gate.
-- `EvaluationSummary` / `EvaluationReport` : compteurs, statut global et traçabilité.
+- `EvaluationSummary` / `EvaluationReport` : compteurs, statut global, résultats,
+  diagnostics, règles désactivées et version Structurizr.
+
+### Analyse qualitative
+
+- `ArchitectureAnalysisRequest` : contexte typé, expurgé et borné (workspace, éléments,
+  relations, résultats M3, avertissements, omissions).
+- `ArchitectureAnalysisReport` : statut, synthèse, évaluation globale, risques,
+  recommandations, observations, hypothèses, informations manquantes, avertissements de
+  contexte et de grounding, métadonnées.
+- `ArchitectureRisk` : identifiant, titre, description, sévérité, confiance,
+  éléments/relations affectés, règles liées, preuves, recommandation, `grounded`.
+- `ArchitectureRecommendation` : identifiant, titre, description, priorité,
+  risques/règles liés, références, preuves, `grounded`.
+- `EvidenceReference` : source (`MODEL_OBSERVATION` / `M3_RULE_RESULT` /
+  `AI_INFERENCE`), description, élément, relation, règle.
+- Énumérations : `AnalysisStatus`, `AnalysisSource`, `RiskSeverity`,
+  `OverallAssessment`, `AnalysisErrorCode`.
+
+### Comparaison d'architectures — planifiée, non implémentée
+
+Les types `ArchitectureComparison`, `StableElementId` et `StableRelationshipId` ainsi que
+le cas d'utilisation `CompareArchitectures` **n'existent pas dans le code livré**. La
+stratégie de correspondance est conçue et documentée dans l'ADR-010 et la spécification
+MVP ; son implémentation est différée. Aucun endpoint `/compare`, outil MCP
+`compare_architectures` ou commande CLI `compare` n'est exposé.
 
 ---
 
@@ -214,7 +248,7 @@ interfaces ──► application ──► domain
 | `RuleCatalogLoader` | Charger et valider le catalogue YAML | `YamlRuleCatalogLoader` + `RuleRegistry` |
 | `ArchitectureAnalysisProvider` | Produire une analyse qualitative à partir d'un contexte sûr | `OpenCodeGoArchitectureAnalysisProvider`, `MockArchitectureAnalysisProvider`, `DisabledArchitectureAnalysisProvider` |
 | `ReportRenderer` | Rendre un `ReportDocument` en JSON ou Markdown | `JsonReportRenderer`, `MarkdownReportRenderer` |
-| `ReportWriter` / `Clock` / `IdGenerator` | Écriture de fichiers et identifiants de rapport | Non implémentés en M6 ; persistance différée |
+| `ReportWriter` / `Clock` / `IdGenerator` | Écriture de fichiers et identifiants de rapport | **Non implémentés** : aucune persistance, `ReportBuilder` accepte seulement une horloge injectable pour les tests |
 
 ### Règles d'implémentation
 
@@ -272,22 +306,28 @@ EvaluateArchitecture (M3)
 - Le mode mock est déterministe et sans réseau ; le mode désactivé retourne `SKIPPED`.
 - Le contexte est délimité par un nonce aléatoire ; aucun outil n'est exposé au modèle.
 
-### 7.3 Comparaison déterministe
+### 7.3 Comparaison déterministe — **planifiée, non implémentée**
 
 ```text
-WorkspaceLoader.load(base)
-WorkspaceLoader.load(target)
-  → CompareArchitectures
+[Planifié — aucun code livré]
+LoadArchitecture(base)
+LoadArchitecture(target)
+  → CompareArchitectures (cas d'utilisation à créer)
       → résolution des identités (architecture.id, puis id Structurizr, puis clé naturelle)
       → diff éléments (ajout / suppression / modification / possible_renames)
       → diff relations (ajout / suppression / modification / possible_renames)
-  → ArchitectureComparison
+  → ArchitectureComparison (type à créer)
 ```
 
-- Le même cas d'utilisation est exposé par REST (`POST /compare`), MCP (`compare_architectures`) et la CLI (`compare`).
-- Un renommage avec identifiant stable est une modification.
-- Sans identifiant stable, les paires ambiguës sont signalées dans `possible_renames` avec une confiance faible ; elles ne sont pas fusionnées silencieusement.
-- Aucune IA, aucune analyse sémantique dans le MVP.
+- Le même cas d'utilisation serait exposé par REST (`POST /compare`), MCP
+  (`compare_architectures`) et la CLI (`compare`).
+- Un renommage avec identifiant stable serait une modification.
+- Sans identifiant stable, les paires ambiguës seraient signalées dans
+  `possible_renames` avec une confiance faible.
+- Aucune IA, aucune analyse sémantique dans ce diff.
+
+**État réel :** cette fonctionnalité est absente du code, des tests et des interfaces. La
+stratégie de correspondance est seulement conçue (ADR-010, spécification MVP).
 
 ### 7.4 Rapport
 
@@ -298,13 +338,16 @@ LoadedArchitecture | EvaluationReport (M3) | ArchitectureAnalysisReport (M4)
   → ReportService + ReportRenderer injecté
       → JsonReportRenderer     (schema_version 1.1)
       → MarkdownReportRenderer (contenu échappé)
-  → stdout (CLI) ou réponse HTTP (REST)
+  → stdout (CLI) ou réponse HTTP (REST, consommée par l'interface web)
 ```
 
 - Le reporting ne recharge ni ne réévalue l'architecture.
 - Les sections M3 (`deterministic_validation`) et M4 (`ai_analysis`) restent séparées.
 - Aucun fichier de rapport n'est écrit et aucune persistance n'est introduite.
-- Le HTML dérivé prévu par ADR-009 est différé ; ADR-012 retient Markdown pour le M6.
+- Le HTML dérivé prévu par ADR-009 est différé ; ADR-012 retient Markdown au M6.
+- L'interface web M7 n'ajoute aucun rendu métier : elle affiche le rapport REST et, pour
+  un export, rappelle explicitement `load`, `evaluate` ou `analyze` avec `?format=json`
+  ou `?format=markdown`. Le Markdown est toujours produit par le backend.
 
 ### 7.5 Mapping Structurizr → modèle interne
 
@@ -328,7 +371,7 @@ Limites : les collections `customElements` et `softwareSystemInstances` ne sont 
 ### 7.6 Évaluation déterministe
 
 ```text
-Script / future interface
+Script, REST, MCP, CLI ou interface web
   → EvaluateArchitecture
       → ArchitectureLoader.load(source)
       → RuleCatalogLoader.load()
@@ -388,6 +431,24 @@ Client HTTP / Terminal
 - Un Gate `FAIL` reste un résultat métier (HTTP 200 / code CLI 1).
 - Les logs CLI vont sur `stderr` ; le rapport va sur `stdout`.
 
+### 7.9 Flux interface web M7
+
+```text
+Navigateur
+  → Nginx (fichiers statiques Vue, fallback SPA)
+      → /api/* et /health proxyés vers l'API REST
+  → vues Vue : Dashboard, Architecture, Évaluation, Analyse, Rapport
+      → lectures directes des rapports REST
+      → export = nouvel appel REST avec ?format=json|markdown
+```
+
+- Le frontend ne contient aucune règle, aucun calcul de statut et aucun Quality Gate.
+- L'état de session Pinia n'est pas persisté : un rechargement de page le réinitialise.
+- Un nouveau chargement invalide l'évaluation et l'analyse précédentes.
+- Une erreur M4 (`SKIPPED`, `FAILED`, `REFUSED`) est affichée comme un résultat partiel,
+  sans masquer le rapport M3.
+- L'export Markdown est produit par le backend, jamais reconstruit côté navigateur.
+
 ---
 
 ## 8. Sécurité
@@ -396,7 +457,7 @@ Client HTTP / Terminal
 
 | Source | Confiance | Contrôle |
 |---|---|---|
-| DSL inline / workspace référencé | Non fiable | Taille, extension, allowlist, validation Structurizr |
+| Workspace référencé (chemin logique `.dsl`) | Non fiable | Taille, extension, allowlist, validation Structurizr |
 | Descriptions et propriétés du modèle | Non fiable | Traitées comme données, jamais comme instructions |
 | Sortie Structurizr | Non fiable | Parsing strict, timeout, taille bornée |
 | Réponse OpenCode Go | Non fiable | JSON Pydantic strict, grounding, suppression des références inconnues |
@@ -406,7 +467,8 @@ Client HTTP / Terminal
 ### Contrôles
 
 - Exécution de Structurizr avec `asyncio.create_subprocess_exec`, sans shell, avec timeout.
-- Fichier DSL inline écrit dans un répertoire temporaire nettoyé.
+- Aucun DSL inline : l'adaptateur reçoit un chemin logique. L'export JSON Structurizr
+  est produit dans un répertoire temporaire nettoyé après usage.
 - Références de workspace limitées à `architecture/` (ou racines configurées).
 - Taille maximale du DSL et du JSON exporté.
 - Secrets en variables d'environnement, `SecretStr`, filtre de redaction.
@@ -422,8 +484,14 @@ Client HTTP / Terminal
 - Aucun outil MCP d'écriture ni de persistance.
 - Logs MCP sur `stderr` ; `stdout` réservé au protocole stdio.
 - Rapports Markdown échappés ; aucun HTML brut généré.
-- REST sans upload ni DSL inline ; corps limité par `GUARDIAN_MAX_REQUEST_BODY_BYTES`.
-- API locale liée à `127.0.0.1` ; port Docker publié sur `127.0.0.1` côté hôte.
+- REST sans upload ni DSL inline ; corps limité par `GUARDIAN_MAX_REQUEST_BODY_BYTES`
+  (défaut 16 384 octets).
+- API locale liée à `127.0.0.1` ; ports Docker API et web publiés sur `127.0.0.1` côté hôte.
+- Nginx same-origin : aucun CORS, proxy limité à `/api` et `/health`, en-têtes de sécurité
+  (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`).
+- Aucune authentification, aucun compte et aucun rôle dans l'API comme dans l'interface web.
+  Ne pas exposer l'application sur un réseau non maîtrisé.
+- Aucun fichier de rapport n'est écrit ni servi : les exports sont générés à la demande.
 
 ---
 
@@ -431,40 +499,71 @@ Client HTTP / Terminal
 
 ### Local
 
-- Python 3.13 + `uv`.
-- M1 : API FastAPI avec `GET /health` et alias `GET /api/v1/health`.
-- Java 21+ et war Structurizr 2026.09.19 à partir du M2.
-- API, MCP et CLI lancés depuis le même environnement virtuel aux milestones concernés.
-- M4 : analyse IA désactivée par défaut ; mode mock sans clé et sans réseau ; mode OpenCode Go avec `OPENCODE_API_KEY`.
-- M5 : serveur MCP lancé en stdio par un client local (`python -m architecture_guardian.interfaces.mcp`) ; aucun port réseau.
-- M6 : API REST sur `127.0.0.1:8000` par défaut (`/api/v1/architectures/load|evaluate|analyze`) ; CLI `architecture-guardian`.
-- Aucune base de données.
+- Python 3.13 + `uv` ; Java 21+ et WAR Structurizr 2026.09.19.
+- API FastAPI avec `GET /health` et alias `GET /api/v1/health`.
+- API REST sur `127.0.0.1:8000` par défaut (`/api/v1/architectures/load|evaluate|analyze`).
+- CLI `architecture-guardian` et serveur MCP stdio lancés depuis le même environnement virtuel.
+- M4 : analyse IA désactivée par défaut ; mode mock sans clé et sans réseau ; mode
+  OpenCode Go avec `OPENCODE_API_KEY` (non validé en live).
+- M7 : frontend Vue servi par Vite sur `127.0.0.1:5173`, proxy `/api` et `/health` vers
+  `127.0.0.1:8000` ; aucune CORS.
+- Aucune base de données, aucun stockage de rapport.
 
 ### Docker
 
-Implémenté et testé aux M2/M3/M4/M5/M6. L'image M6 intègre le serveur MCP, la CLI et ses dépendances. Réutilisé par la CI au M8.
+Implémenté et testé aux M2/M3/M4/M5/M6 pour le backend, au M7 pour le frontend.
 
-- Image applicative basée sur `python:3.13-slim`.
+- Image applicative backend basée sur `python:3.13-slim`.
 - JRE OpenJDK 21 ajouté à l'image.
-- War Structurizr épinglé et vérifié par SHA-256 au build.
+- WAR Structurizr épinglé et vérifié par SHA-256 au build.
 - Catalogue `rules/` embarqué et monté en lecture seule dans Compose.
 - Utilisateur non-root `guardian`.
 - Volumes pour `architecture/`, `rules/` et `reports/`.
-- `docker-compose.yml` pour l'exécution locale.
 - Healthcheck Docker sur `GET /health`.
-- Serveur MCP lançable en stdio dans le conteneur : `docker run --rm -i architecture-guardian:m6 python -m architecture_guardian.interfaces.mcp`.
-- CLI lançable dans le conteneur : `docker run --rm architecture-guardian:m6 architecture-guardian evaluate workspace.dsl --format json`.
-- Port REST publié uniquement sur `127.0.0.1` côté hôte.
-- Taille observée au M6 : environ 1,1 Go (WAR, JRE, MCP et CLI inclus).
+- Serveur MCP et CLI lançables dans le conteneur backend.
+- Image frontend multi-stage `node:24-alpine` → `nginx:1.27-alpine`.
+- Service `web` Nginx same-origin, fallback SPA, proxy `/api` et `/health` vers `api:8000`.
+- `docker-compose.yml` : `api` publié sur `127.0.0.1:8000`, `web` sur `127.0.0.1:8080`,
+  `web` démarré après le healthcheck de `api`.
+- Taille observée de l'image backend : environ 1,1 Go (WAR, JRE, MCP et CLI inclus).
+
+### Variables d'environnement principales
+
+| Variable | Défaut | Rôle |
+|---|---|---|
+| `GUARDIAN_ENVIRONMENT` | `development` | Identité exposée par `/health` |
+| `GUARDIAN_HOST` / `GUARDIAN_PORT` | `127.0.0.1` / `8000` | Écoute locale documentée |
+| `GUARDIAN_WORKSPACE_ROOT` | `architecture` | Racine allowlistée des workspaces |
+| `GUARDIAN_RULES_DIR` | `rules` | Catalogue YAML |
+| `GUARDIAN_STRUCTURIZR_WAR_PATH` | `tools/structurizr/…war` | WAR vérifié |
+| `GUARDIAN_STRUCTURIZR_TIMEOUT_SECONDS` | `60` (`120` en Docker) | Timeout Structurizr |
+| `GUARDIAN_MAX_REQUEST_BODY_BYTES` | `16384` | Limite du corps REST |
+| `GUARDIAN_AI_ENABLED` | `false` | Activation explicite de M4 |
+| `GUARDIAN_AI_PROVIDER` | `opencode_go` | `opencode_go`, `mock` ou `disabled` |
+| `GUARDIAN_AI_MODEL` | `deepseek-v4.1-flash` | Modèle configurable |
+| `GUARDIAN_AI_BASE_URL` | `https://opencode.ai/zen/go/v1` | URL de base configurable |
+| `OPENCODE_API_KEY` | vide | Secret, jamais commité, requis en live |
+
+Le détail figure dans `.env.example`. Aucune valeur secrète n'est documentée ni versionnée.
+
+### Limites opérationnelles
+
+- Aucune authentification, aucun multi-utilisateur, aucun rate limiting applicatif.
+- Aucune persistance : redémarrer un conteneur ne conserve aucun rapport.
+- Un seul appel IA par analyse, sans retry ; l'analyse live reste non validée.
+- L'image backend est volumineuse à cause du JRE et du WAR.
+- Les ports sont publiés sur la boucle locale ; une exposition réseau nécessiterait une
+  décision d'authentification préalable.
 
 ### CI/CD
 
-- Pipeline GitLab : build optionnel, lint, test, validate_architecture, analyze_architecture optionnel, generate_report.
+- Pipeline GitLab **planifiée au M8** : build optionnel, lint, test, validate_architecture,
+  analyze_architecture optionnel, generate_report.
 - Contrôles déterministes sans clé API.
 - Analyse IA uniquement si activée explicitement.
-- Artifacts : rapports JSON/Markdown.
+- Artifacts prévus : rapports JSON/Markdown.
 - Quality gate par défaut : `CRITICAL` ; `HIGH` configurable.
-- Validation locale préalable ; exécution GitLab dès qu'un runner est disponible (M8).
+- Aucun runner GitLab n'est encore confirmé ; la validation locale reste la référence.
 
 ---
 
@@ -496,30 +595,48 @@ Prévu hors MVP. Le port `ArchitectureAnalysisProvider` permet une future implé
 
 ### 10.4 Nouvelles interfaces
 
-Une nouvelle interface (par exemple un client web) doit appeler les cas d'utilisation existants, sans dupliquer la logique métier.
+Une nouvelle interface doit appeler les cas d'utilisation existants, sans dupliquer la
+logique métier. L'interface web M7 applique déjà ce principe : elle consomme REST et ne
+contient aucun calcul de conformité.
 
 ---
 
 ## 11. Limites et hypothèses
 
-- Le socle M1 couvre la configuration, le logging, la gestion d'erreurs REST et le health check. Le M2 ajoute le chargement Structurizr et le modèle C4 interne. Le M3 ajoute le moteur de règles déterministe. Le M4 ajoute l'analyse qualitative optionnelle, le contexte sûr et le grounding. Le M5 ajoute le serveur MCP stdio. Le M6 ajoute l'API REST, la CLI `architecture-guardian` et le reporting JSON/Markdown.
-- Le MVP consomme le JSON officiel exporté par Structurizr. Les constructions C4 non mappées sont signalées par diagnostics, jamais inventées.
+- Le socle M1 couvre la configuration, le logging, la gestion d'erreurs REST et le health
+  check. Le M2 ajoute le chargement Structurizr et le modèle C4 interne. Le M3 ajoute le
+  moteur de règles déterministe. Le M4 ajoute l'analyse qualitative optionnelle, le
+  contexte sûr et le grounding. Le M5 ajoute le serveur MCP stdio. Le M6 ajoute l'API
+  REST, la CLI `architecture-guardian` et le reporting JSON/Markdown. Le M7 ajoute
+  l'interface web Vue.js et le déploiement Nginx same-origin.
+- Le MVP consomme le JSON officiel exporté par Structurizr. Les constructions C4 non
+  mappées sont signalées par diagnostics, jamais inventées.
 - Les règles travaillent sur le modèle interne, jamais sur le DSL ou le JSON brut.
 - Les relations implicites Structurizr sont conservées mais exclues par défaut des règles métier.
-- Les règles s'appuient sur des conventions de tags et de propriétés documentées dans la spécification MVP.
-- La comparaison est structurelle et déterministe ; elle ne détecte pas de changement sémantique.
-- La comparaison privilégie les identifiants stables ; sans identifiant, un renommage peut rester ambigu et est exposé dans `possible_renames`.
-- Aucun historique d'analyse n'est persisté.
-- L'analyse IA est qualitative et non exhaustive ; elle ne remplace pas une revue d'architecture humaine.
-- Le test live OpenCode Go n'a pas été exécuté faute de clé ; le chemin `chat/completions`, le support de `response_format` et les erreurs `429` restent à vérifier.
-- L'URL de base fournie diffère de celle publiée dans les métadonnées du modèle ; elle reste configurable.
+- Les règles s'appuient sur des conventions de tags et de propriétés documentées dans la
+  spécification MVP.
+- La comparaison d'architectures est **conçue mais non implémentée** ; aucun type, cas
+  d'utilisation ou endpoint de comparaison n'existe dans le code.
+- Aucun historique d'analyse n'est persisté, y compris côté frontend.
+- L'analyse IA est qualitative et non exhaustive ; elle ne remplace pas une revue
+  d'architecture humaine.
+- Le test live OpenCode Go n'a pas été exécuté faute de clé ; le chemin
+  `chat/completions`, le support de `response_format` et les erreurs `429` restent à vérifier.
+- L'URL de base fournie diffère de celle publiée dans les métadonnées du modèle ; elle
+  reste configurable.
 - Les conditions et limites d'usage d'OpenCode Go s'appliquent à l'usage déployé.
-- L'exécution réelle de Structurizr, le mapping JSON et la compatibilité Java ont été validés au M2 avec Java 27 local et Java 21 dans Docker.
-- L'API MCP v2 (`MCPServer`, `ToolAnnotations`, `structured_output`, stdio) est validée au M5 par un test client réel.
+- L'exécution réelle de Structurizr, le mapping JSON et la compatibilité Java ont été
+  validés au M2 avec Java 27 local et Java 21 dans Docker.
+- L'API MCP v2 (`MCPServer`, `ToolAnnotations`, `structured_output`, stdio) est validée au
+  M5 par un test client réel.
 - Le serveur MCP est limité au transport stdio ; aucun transport HTTP/SSE n'est exposé.
 - `get_analysis_report` n'est pas exposé faute de persistance.
-- `compare_architectures` et `/compare` ne sont pas implémentés en M6.
-- L'API REST M6 n'a pas d'authentification ; elle est destinée à un usage local.
+- `compare_architectures`, `/compare` et la commande CLI `compare` ne sont pas implémentés.
+- L'API REST et l'interface web n'ont pas d'authentification ; elles sont destinées à un
+  usage local ou à un réseau maîtrisé.
+- L'interface web M7 est validée techniquement (typecheck, lint, format, tests, build,
+  intégration Nginx) ; sa validation utilisateur finale est en attente.
+- Les tests axe-core sont automatisés ; un audit RGAA manuel reste nécessaire.
 - La disponibilité d'un runner GitLab reste à confirmer ; elle ne bloque pas M1-M7.
 
 ---
@@ -531,6 +648,7 @@ Une nouvelle interface (par exemple un client web) doit appeler les cas d'utilis
 - [Documentation REST](../rest-api.md)
 - [Documentation CLI](../cli.md)
 - [Documentation reporting](../reporting.md)
+- [Documentation de l'interface web](../frontend.md)
 - [Roadmap](../roadmap.md)
 - [ADR](../decisions/)
 - [CLAUDE.md](../../CLAUDE.md)

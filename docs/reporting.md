@@ -1,7 +1,8 @@
-# Reporting — M6
+# Reporting — M6/M7
 
-> **Statut :** implémenté et testé au M6. Les rapports sont générés depuis les résultats
-> existants de M2, M3 et M4, sans second modèle métier et sans relancer les analyses.
+> **Statut :** implémenté et validé au M6 ; contrat `schema_version` 1.1 depuis le M7.
+> Les rapports sont générés depuis les résultats existants de M2, M3 et M4, sans second
+> modèle métier et sans relancer les analyses. Le M7 ne modifie pas le rendu Markdown.
 
 ---
 
@@ -30,7 +31,8 @@ ReportDocument
 ## 2. Contrat JSON
 
 Format canonique, versionné par `schema_version`. Le rendu est UTF-8, indenté, avec un
-ordre de champs stable.
+ordre de champs stable. L'exemple ci-dessous est **abrégé** : les tableaux `elements`,
+`relationships`, `results` et `views` sont tronqués.
 
 ```json
 {
@@ -213,9 +215,13 @@ POST /api/v1/architectures/evaluate?format=json
 POST /api/v1/architectures/analyze?format=markdown
 ```
 
+L'interface web M7 utilise exactement ces endpoints pour ses exports. Elle ne génère ni
+JSON ni Markdown côté navigateur : elle télécharge la réponse du backend et vérifie le
+type MIME attendu. Une réponse `application/problem+json` reste une erreur.
+
 ---
 
-## 7. Limites M6
+## 7. Limites M6/M7
 
 - Pas de HTML, PDF ni persistance.
 - Pas de comparaison d'architectures dans le rapport.

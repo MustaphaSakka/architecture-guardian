@@ -15,7 +15,8 @@ Les ADR documentent les décisions structurantes d'Architecture Guardian. Une d�
 | [ADR-009](ADR-009-rapport-tracabilite.md) | Rapport JSON canonique et HTML dérivé | Accepté — amendé par ADR-012 (Markdown en M6) |
 | [ADR-010](ADR-010-comparaison-deterministe.md) | Comparaison déterministe de deux architectures | Accepté |
 | [ADR-011](ADR-011-moteur-regles-extensible.md) | Moteur de règles extensible et relations Structurizr | Accepté |
-| [ADR-012](ADR-012-interfaces-rest-cli-reporting.md) | Interfaces REST, CLI et reporting JSON/Markdown du M6 | Accepté — implémenté au M6 |
+| [ADR-012](ADR-012-interfaces-rest-cli-reporting.md) | Interfaces REST, CLI et reporting JSON/Markdown du M6 | Accepté — implémenté au M6 ; amendé au M7 (schema 1.1) |
+| [ADR-013](ADR-013-interface-web-m7.md) | Interface web M7, SPA REST et déploiement Nginx same-origin | Accepté — implémenté et validé techniquement ; validation utilisateur en attente |
 
 ## Format
 

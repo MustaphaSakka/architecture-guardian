@@ -1,6 +1,6 @@
 # ADR-010 — Comparaison déterministe de deux architectures
 
-- **Statut :** Accepté
+- **Statut :** Accepté — **implémentation différée** ; aucun code livré à ce stade
 - **Date :** 2026-11-29
 - **Portée :** comparaison de modèles C4
 - **Décideurs :** équipe Architecture Guardian

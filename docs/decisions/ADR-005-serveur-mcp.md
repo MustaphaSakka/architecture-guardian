@@ -9,7 +9,7 @@
 
 ## Contexte
 
-Architecture Guardian doit exposer ses fonctionnalités à Claude Code et à tout client MCP compatible, sans dupliquer la logique métier déjà utilisée par l'API REST.
+Architecture Guardian doit exposer ses fonctionnalités à Claude Code et à tout client MCP compatible, sans dupliquer la logique métier des cas d'utilisation partagés.
 
 Contraintes :
 

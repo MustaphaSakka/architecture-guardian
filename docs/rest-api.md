@@ -1,4 +1,4 @@
-# API REST — M6
+# API REST — M6 (consommée par l'interface web M7)
 
 > **Statut :** implémentée et testée au M6. Les endpoints réutilisent les use cases
 > `LoadArchitecture`, `EvaluateArchitecture` et `AnalyzeArchitecture`. Aucune logique
@@ -171,14 +171,20 @@ documentent les listes d'éléments et de relations ajoutées en 1.1.
 - Aucun upload de fichier, aucun DSL inline.
 - Les chemins sont délégués au résolveur M2.
 - Limite du corps de requête : `GUARDIAN_MAX_REQUEST_BODY_BYTES` (défaut 16384).
-- Aucune authentification en M6 : ne pas exposer l'API sur un réseau non maîtrisé.
+- Aucune authentification en M6/M7 : ne pas exposer l'API sur un réseau non maîtrisé.
 - En local, Uvicorn écoute sur `127.0.0.1`.
 - Dans Docker, Uvicorn écoute sur `0.0.0.0` dans le conteneur ; publier le port
   uniquement sur `127.0.0.1` côté hôte :
 
 ```powershell
-docker run --rm -p 127.0.0.1:8000:8000 architecture-guardian:m6
+docker run --rm -p 127.0.0.1:8000:8000 architecture-guardian:local
 ```
+
+- L'interface web M7 consomme cette API via le proxy same-origin Nginx (`/api` et
+  `/health`). Aucune CORS n'est nécessaire ; le navigateur ne voit jamais MCP.
+- Le M7 n'ajoute aucun endpoint et ne restructure pas le contrat. Seule la version
+  `schema_version` passe de 1.0 à 1.1, de façon additive (listes `elements` et
+  `relationships`).
 
 ---
 

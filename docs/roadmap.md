@@ -1,7 +1,26 @@
 # Roadmap — Architecture Guardian
 
-> **Statut :** Milestones 0 à 6 réalisés. Le Milestone 6 (API REST, CLI et reporting JSON/Markdown) est implémenté et couvert par les tests. Le test live OpenCode Go n'a pas été exécuté faute de clé. Le Milestone 7 n'est pas démarré.
-> Chaque milestone doit être validé avant de passer au suivant. Claude Code ne doit pas anticiper un milestone ultérieur sans demande explicite.
+> **Statut au 04/12/2026 :** M0 à M6 terminés et validés. **M7 réalisé et validé
+> techniquement ; validation utilisateur finale en attente.** Le test live OpenCode Go n'a
+> pas été exécuté faute de clé. M8 (GitLab CI/CD) et M9 (Terraform/AWS) sont planifiés.
+>
+> Chaque milestone doit être validé avant de passer au suivant. Claude Code ne doit pas
+> anticiper un milestone ultérieur sans demande explicite.
+
+## État réel des milestones
+
+| Milestone | Statut | Preuve / limite |
+|---|---|---|
+| M0 — Cadrage | **Terminé et validé** | Documentation, ADR, spécification |
+| M1 — Socle Python | **Terminé et validé** | Config, logging, health, tests |
+| M2 — Structurizr et modèle C4 | **Terminé et validé** | WAR réel, Java 27 local / 21 Docker |
+| M3 — Moteur de règles | **Terminé et validé** | 8 règles YAML, 5 statuts, quality gate |
+| M4 — Analyse IA | **Implémenté et validé hors live** | Mock et désactivé testés ; OpenCode Go live non exécuté |
+| M5 — Serveur MCP | **Terminé et validé** | stdio, client MCP réel |
+| M6 — REST, CLI, reporting | **Terminé et validé** | Contrat JSON 1.0, Markdown, tests ; 1.1 additif au M7 |
+| M7 — Interface web | **Validé techniquement ; validation utilisateur en attente** | Vue 3, tests, build, Nginx |
+| M8 — GitLab CI/CD | **Planifié** | Runner/registry à confirmer |
+| M9 — Terraform/AWS | **Planifié** | Aucun code livré |
 
 ---
 
@@ -163,7 +182,8 @@
 
 ### M4 — Analyse IA optionnelle
 
-**Statut :** terminé et validé. Le test live OpenCode Go reste une vérification optionnelle non exécutée faute de clé.
+**Statut :** implémenté et validé hors live (mock, désactivé, grounding, erreurs HTTP).
+Le test live OpenCode Go reste une vérification optionnelle non exécutée faute de clé.
 
 **Objectif :** produire une analyse qualitative structurée et traçable, sans dépendance aux tests.
 
@@ -208,7 +228,7 @@
 
 ### M5 — Serveur MCP
 
-**Statut :** réalisé et testé (M5). Comparaison différée.
+**Statut :** terminé et validé (M5). Comparaison différée.
 
 **Objectif :** exposer les cas d'utilisation M2, M3 et M4 via un serveur MCP stdio.
 
@@ -252,7 +272,7 @@
 
 ### M6 — API REST, CLI et reporting
 
-**Statut :** réalisé et testé au M6. Validation utilisateur finale en attente.
+**Statut :** terminé et validé au M6.
 
 **Objectif :** fournir les interfaces complètes et les rapports.
 
@@ -274,7 +294,7 @@
   - `--format markdown|json`
 - Reporting :
   - `ReportDocument` commun REST/CLI ;
-  - JSON canonique `schema_version: "1.0"` ;
+  - JSON canonique `schema_version: "1.0"` au M6, **1.1** depuis le M7 (ajout compatible des listes d'éléments et de relations) ;
   - Markdown lisible et échappé ;
   - séparation stricte M3/M4.
 - Limite de taille du corps REST et publication Docker sur `127.0.0.1`.
@@ -301,31 +321,55 @@
 
 ### M7 — Interface Web Vue.js 3 + TypeScript
 
+**Statut :** réalisé et validé techniquement au M7. **Validation utilisateur finale en attente.**
+
 **Objectif :** fournir une interface Web de consultation et de pilotage des analyses.
 
-**Livrables :**
+**Livrables réalisés :**
 
-- Application Vue.js 3 + TypeScript.
-- Consommation de l'API REST M6.
-- Affichage des résultats M3 et M4 séparés.
-- Consultation du Quality Gate et des rapports.
-- Aucune duplication de logique métier dans le frontend.
+- Application Vue.js 3 + TypeScript strict, Vite, Pinia, Vue Router, Tailwind CSS 4.
+- Vues : Dashboard, Architecture (chargement et exploration C4), Évaluation M3, Analyse
+  M4, Rapport, Page introuvable.
+- Consommation exclusive de l'API REST M6 ; aucune règle métier dupliquée.
+- Affichage séparé des résultats M3 et M4 ; M3 reste autoritaire.
+- Consultation du Quality Gate, des findings, des risques et recommandations.
+- Export JSON/Markdown généré par le backend, jamais reconstruit dans Vue.
+- État de session Pinia sans persistance ; invalidation cohérente entre chargement,
+  évaluation et analyse.
+- Navigation C4 par identifiant réel, sans correspondance inventée.
+- Déploiement Nginx same-origin dans `docker-compose.yml`, sans CORS.
+- Tests Vitest, Vue Test Utils et contrôles axe-core ciblés.
 
-**Tests :**
+**Tests exécutés :**
 
-- Tests de composants et de services frontend.
-- Parcours conforme / non conforme.
-- Affichage des erreurs REST et des états M4 `SKIPPED`/`FAILED`.
+- Typecheck Vue/TypeScript, ESLint, Prettier `--check`.
+- 54 fichiers de test, 244 tests réussis.
+- Build Vite de production.
+- Construction de l'image web Nginx et intégration réelle avec l'API (health, SPA,
+  chargement, M3, M4 mock, 404 problem+json).
+- Tests d'accessibilité automatisés ciblés sur le dashboard, l'explorateur C4, M3, M4 et
+  le rapport.
 
 **Critère de sortie :**
 
-- L'interface consomme uniquement l'API REST.
-- M3 reste autoritaire ; M4 reste consultatif.
-- Aucun secret ou chemin absolu exposé.
+- L'interface consomme uniquement l'API REST. — **Satisfait**
+- M3 reste autoritaire ; M4 reste consultatif. — **Satisfait**
+- Aucun secret ou chemin absolu exposé. — **Satisfait**
+- Validation utilisateur finale. — **En attente**
+
+**Limites :**
+
+- Aucune authentification, aucun multi-utilisateur, aucun historique.
+- Audit RGAA manuel encore à effectuer (contrastes, zoom/reflow, lecteur d'écran).
+- Le provider IA mock est la référence ; le live OpenCode Go n'est pas validé.
+- La catégorie des règles M3 n'est pas exposée par le contrat ; le filtre correspondant
+  n'est pas proposé.
 
 ---
 
 ### M8 — GitLab CI/CD
+
+**Statut : planifié. Aucun pipeline n'est livré à ce stade.**
 
 **Objectif :** automatiser les contrôles et publier les rapports.
 
@@ -363,6 +407,8 @@
 ---
 
 ### M9 — Terraform et infrastructure AWS
+
+**Statut : planifié. Aucun module Terraform n'est livré à ce stade.**
 
 **Objectif :** décrire et provisionner l'infrastructure de déploiement.
 
@@ -412,7 +458,9 @@ Ces évolutions ne doivent pas être anticipées par du code ou des dépendances
 | Coût IA | Budget | IA opt-in, mock en test, un smoke test contrôlé |
 | Endpoint OpenCode Go / `response_format` non vérifiés | Intégration live incertaine | Test `live_ai` explicite ; URL configurable ; JSON + Pydantic strict par défaut |
 | Runner GitLab indisponible | M8 non exécutable | Validation locale, pipeline prête à brancher |
-| Docker daemon arrêté | M8 (CI) bloqué | Démarrer Docker Desktop ; image M2 déjà construite et testée |
+| Docker daemon arrêté | M8 (CI) bloqué | Démarrer Docker Desktop ; images M2–M7 déjà construites et testées |
+| Validation utilisateur M7 incomplète | M8 ne doit pas démarrer | Attendre la validation explicite ; ne pas présenter M7 comme validée par l'utilisateur |
+| Accessibilité seulement automatisée | Non-conformité RGAA possible | Compléter par un audit manuel contrastes, zoom/reflow et lecteur d'écran |
 
 ---
 

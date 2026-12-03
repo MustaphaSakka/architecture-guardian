@@ -1,6 +1,6 @@
 # ADR-007 — Python 3.13, uv et image Docker reproductible
 
-- **Statut :** Accepté — installation Python/uv validée au M1 ; image Docker construite et testée au M2
+- **Statut :** Accepté — installation Python/uv validée au M1 ; image Docker construite et testée du M2 au M7
 - **Date :** 2026-11-29
 - **Portée :** outillage, dépendances, conteneurisation
 - **Décideurs :** équipe Architecture Guardian

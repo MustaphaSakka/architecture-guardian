@@ -1,9 +1,15 @@
 # ADR-012 — Interfaces REST, CLI et reporting JSON/Markdown du M6
 
-- **Statut :** Accepté — implémenté au M6
-- **Date :** 2026-12-02
+- **Statut :** Accepté — implémenté au M6 ; amendé au M7 (schema 1.1, interface web)
+- **Date :** 2026-12-02 (amendement M7 : 2026-12-03)
 - **Portée :** API REST, CLI, reporting et contrats de sortie
 - **Décideurs :** équipe Architecture Guardian
+
+> **Amendement M7 (2026-12-03) :** le contrat public passe de `schema_version` 1.0 à
+> **1.1** de façon additive, pour exposer `architecture.elements[]` et
+> `architecture.relationships[]` nécessaires à l'interface web. Aucun champ 1.0 n'est
+> renommé, supprimé ou modifié ; les sections M3/M4 et le rendu Markdown sont inchangés.
+> La décision de fond ci-dessous reste applicable.
 
 ---
 
@@ -74,7 +80,8 @@ architecture-guardian analyze workspace.dsl --no-ai
   modèle métier.
 - `ReportBuilder` construit le document sans recharger ni recalculer.
 - `ReportService` sélectionne un `ReportRenderer` injecté.
-- `JsonReportRenderer` produit le contrat public `schema_version: "1.0"`.
+- `JsonReportRenderer` produit le contrat public `schema_version: "1.0"` au M6, puis
+  `"1.1"` depuis le M7 (voir l'amendement en tête d'ADR).
 - `MarkdownReportRenderer` produit un rapport lisible, échappé contre l'injection
   Markdown/HTML.
 - Aucun chemin absolu, secret, prompt IA ou réponse brute dans les rapports.
