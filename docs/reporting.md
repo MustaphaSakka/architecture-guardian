@@ -16,7 +16,7 @@ ReportBuilder (références, aucune copie métier)
         ▼
 ReportDocument
         │
-        ├── JsonReportRenderer     → contrat stable schema_version 1.0
+        ├── JsonReportRenderer     → contrat stable schema_version 1.1
         └── MarkdownReportRenderer → rapport lisible et échappé
 ```
 
@@ -34,7 +34,7 @@ ordre de champs stable.
 
 ```json
 {
-  "schema_version": "1.0",
+  "schema_version": "1.1",
   "generated_at": "2026-12-02T21:25:42Z",
   "application": {
     "name": "architecture-guardian",
@@ -66,6 +66,36 @@ ordre de champs stable.
         "name": "Container View: Système de gestion des interventions",
         "type": "CONTAINER",
         "environment": null
+      }
+    ],
+    "elements": [
+      {
+        "id": "1",
+        "architecture_id": "person-client",
+        "type": "PERSON",
+        "name": "Client",
+        "description": "Client demandant une intervention",
+        "technology": "",
+        "parent_id": null
+      },
+      {
+        "id": "3",
+        "architecture_id": "container-api",
+        "type": "CONTAINER",
+        "name": "API",
+        "description": "API REST",
+        "technology": "Python",
+        "parent_id": "2"
+      }
+    ],
+    "relationships": [
+      {
+        "id": "r1",
+        "architecture_id": null,
+        "source_id": "3",
+        "destination_id": "4",
+        "description": "Lit et écrit",
+        "technology": "JDBC"
       }
     ]
   },
@@ -106,6 +136,24 @@ ordre de champs stable.
 - `ai_analysis` est `null` pour `load` et `evaluate`.
 - Aucun chemin absolu, secret, prompt IA ou réponse brute.
 - `source_path` est le chemin logique relatif, jamais le chemin résolu.
+
+> Les tableaux `elements` et `relationships` sont tronqués dans cet extrait ; le
+> rapport réel contient tous les éléments et relations du modèle.
+
+### Version 1.1 — éléments et relations C4
+
+La version 1.1 du contrat ajoute, de façon compatible, deux listes dans
+`architecture` :
+
+- `elements[]` : `id`, `architecture_id`, `type`, `name`, `description`,
+  `technology`, `parent_id` ;
+- `relationships[]` : `id`, `architecture_id`, `source_id`, `destination_id`,
+  `description`, `technology`.
+
+Les deux listes sont triées par `id`. Les champs optionnels absents valent
+`null`. Aucun champ existant n'est renommé, supprimé ou modifié ; les sections M3
+et M4 ainsi que le rendu Markdown restent inchangés. La version 1.0 correspond au
+contrat livré au M6 ; la version 1.1 est le contrat courant.
 
 ---
 

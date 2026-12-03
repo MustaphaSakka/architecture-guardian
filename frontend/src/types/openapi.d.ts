@@ -241,6 +241,16 @@ export interface components {
             };
             /** Views */
             views: components["schemas"]["ViewReport"][];
+            /**
+             * Elements
+             * @description C4 elements sorted deterministically by id.
+             */
+            elements: components["schemas"]["ElementReport"][];
+            /**
+             * Relationships
+             * @description C4 relationships sorted deterministically by id.
+             */
+            relationships: components["schemas"]["RelationshipReport"][];
         };
         /** DeterministicValidationReport */
         DeterministicValidationReport: {
@@ -273,6 +283,47 @@ export interface components {
          * @enum {string}
          */
         DiagnosticSeverity: "INFO" | "WARNING" | "ERROR";
+        /** ElementReport */
+        ElementReport: {
+            /**
+             * Id
+             * @description Internal element identifier used by relationships and views.
+             */
+            id: string;
+            /**
+             * Architecture Id
+             * @description Optional stable identifier declared by the architecture.id property.
+             */
+            architecture_id: string | null;
+            /** @description C4 or deployment element type. */
+            type: components["schemas"]["ElementType"];
+            /**
+             * Name
+             * @description Element name from the C4 model.
+             */
+            name: string;
+            /**
+             * Description
+             * @description Element description, possibly empty.
+             */
+            description: string;
+            /**
+             * Technology
+             * @description Declared technology, possibly empty.
+             */
+            technology: string;
+            /**
+             * Parent Id
+             * @description Internal identifier of the parent element, or null.
+             */
+            parent_id: string | null;
+        };
+        /**
+         * ElementType
+         * @description Supported C4 and deployment element types.
+         * @enum {string}
+         */
+        ElementType: "PERSON" | "SOFTWARE_SYSTEM" | "CONTAINER" | "COMPONENT" | "DEPLOYMENT_NODE" | "CONTAINER_INSTANCE";
         /**
          * EvaluationStatus
          * @description Normalized result of a rule evaluation.
@@ -490,13 +541,46 @@ export interface components {
             /** Grounded */
             grounded: boolean;
         };
+        /** RelationshipReport */
+        RelationshipReport: {
+            /**
+             * Id
+             * @description Internal relationship identifier.
+             */
+            id: string;
+            /**
+             * Architecture Id
+             * @description Optional stable identifier declared by the architecture.id property.
+             */
+            architecture_id: string | null;
+            /**
+             * Source Id
+             * @description Internal identifier of the source element.
+             */
+            source_id: string;
+            /**
+             * Destination Id
+             * @description Internal identifier of the destination element.
+             */
+            destination_id: string;
+            /**
+             * Description
+             * @description Relationship description, possibly empty.
+             */
+            description: string;
+            /**
+             * Technology
+             * @description Declared technology or protocol, possibly empty.
+             */
+            technology: string;
+        };
         /** ReportResponse */
         ReportResponse: {
             /**
              * Schema Version
              * @constant
              */
-            schema_version: "1.0";
+            schema_version: "1.1";
             /** Generated At */
             generated_at: string;
             application: components["schemas"]["ApplicationReport"];

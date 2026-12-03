@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, useId } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 
+import ArchitectureExplorer from '@/components/architecture/ArchitectureExplorer.vue'
 import ArchitectureOverview from '@/components/architecture/ArchitectureOverview.vue'
 import WorkspaceForm from '@/components/architecture/WorkspaceForm.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
@@ -67,12 +68,19 @@ onBeforeUnmount(cancel)
       La dernière architecture chargée reste disponible ci-dessous.
     </p>
 
-    <ArchitectureOverview
-      v-if="session.architecture"
-      :architecture="session.architecture.architecture"
-      :structurizr-version="session.architecture.structurizr_version"
-      :diagnostics="session.architecture.mapping_diagnostics"
-    />
+    <template v-if="session.architecture">
+      <ArchitectureOverview
+        :architecture="session.architecture.architecture"
+        :structurizr-version="session.architecture.structurizr_version"
+        :diagnostics="session.architecture.mapping_diagnostics"
+      />
+
+      <ArchitectureExplorer
+        :key="session.architecture.generated_at"
+        :elements="session.architecture.architecture.elements"
+        :relationships="session.architecture.architecture.relationships"
+      />
+    </template>
 
     <EmptyState
       v-else-if="!loading"

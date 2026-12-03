@@ -20,12 +20,12 @@ from architecture_guardian.domain.analysis import (
     MissingInformation,
 )
 from architecture_guardian.domain.diagnostics import Diagnostic
-from architecture_guardian.domain.model import Workspace
+from architecture_guardian.domain.model import Element, Relationship, Workspace
 from architecture_guardian.domain.rules.quality_gate import QualityGateResult
 from architecture_guardian.domain.rules.report import EvaluationReport, EvaluationSummary
 from architecture_guardian.domain.rules.results import Finding, RuleResult
 
-SCHEMA_VERSION = "1.0"
+SCHEMA_VERSION = "1.1"
 
 
 def _iso8601(value: datetime) -> str:
@@ -37,6 +37,29 @@ def _application_payload(application: ApplicationInfo) -> dict[str, str]:
         "name": application.name,
         "version": application.version,
         "environment": application.environment,
+    }
+
+
+def _element_payload(element: Element) -> dict[str, Any]:
+    return {
+        "id": element.id,
+        "architecture_id": element.architecture_id,
+        "type": element.type.value,
+        "name": element.name,
+        "description": element.description,
+        "technology": element.technology,
+        "parent_id": element.parent_id,
+    }
+
+
+def _relationship_payload(relationship: Relationship) -> dict[str, Any]:
+    return {
+        "id": relationship.id,
+        "architecture_id": relationship.architecture_id,
+        "source_id": relationship.source_id,
+        "destination_id": relationship.destination_id,
+        "description": relationship.description,
+        "technology": relationship.technology,
     }
 
 
@@ -62,6 +85,14 @@ def _architecture_payload(workspace: Workspace, source_path: str) -> dict[str, A
                 "environment": view.environment,
             }
             for view in sorted(model.views, key=lambda item: item.key)
+        ],
+        "elements": [
+            _element_payload(element)
+            for element in sorted(model.elements, key=lambda item: item.id)
+        ],
+        "relationships": [
+            _relationship_payload(relationship)
+            for relationship in sorted(model.relationships, key=lambda item: item.id)
         ],
     }
 

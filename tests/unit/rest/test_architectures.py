@@ -93,11 +93,21 @@ def test_load_returns_the_report_contract(application_info: ApplicationInfo) -> 
 
     assert response.status_code == 200
     payload = ReportResponse.model_validate(response.json())
-    assert payload.schema_version == "1.0"
+    assert payload.schema_version == "1.1"
     assert payload.analysis_type == "load"
     assert payload.architecture.source_path == "workspace.dsl"
     assert payload.architecture.counts.elements == 4
     assert payload.architecture.counts.relationships == 2
+    assert [element.id for element in payload.architecture.elements] == [
+        "api",
+        "db",
+        "sys",
+        "user",
+    ]
+    assert [relationship.id for relationship in payload.architecture.relationships] == [
+        "rel-api-db",
+        "rel-user-api",
+    ]
     assert payload.deterministic_validation is None
     assert payload.ai_analysis is None
 
@@ -304,11 +314,37 @@ def test_openapi_documents_all_m6_endpoints(application_info: ApplicationInfo) -
     response = client.get("/openapi.json")
 
     assert response.status_code == 200
-    paths = response.json()["paths"]
+    body = response.json()
+    paths = body["paths"]
+    schemas = body["components"]["schemas"]
     assert f"{_BASE}/load" in paths
     assert f"{_BASE}/evaluate" in paths
     assert f"{_BASE}/analyze" in paths
-    assert "ReportResponse" in response.json()["components"]["schemas"]
+    assert "ReportResponse" in schemas
+    assert "ElementReport" in schemas
+    assert "RelationshipReport" in schemas
+    assert set(schemas["ElementReport"]["properties"]) == {
+        "id",
+        "architecture_id",
+        "type",
+        "name",
+        "description",
+        "technology",
+        "parent_id",
+    }
+    assert set(schemas["RelationshipReport"]["properties"]) == {
+        "id",
+        "architecture_id",
+        "source_id",
+        "destination_id",
+        "description",
+        "technology",
+    }
+    architecture_properties = schemas["ArchitectureReport"]["properties"]
+    assert "elements" in architecture_properties
+    assert "relationships" in architecture_properties
+    version_schema = schemas["ReportResponse"]["properties"]["schema_version"]
+    assert version_schema.get("const") == "1.1" or version_schema.get("enum") == ["1.1"]
 
 
 def test_error_payloads_never_contain_absolute_paths(

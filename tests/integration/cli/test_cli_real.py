@@ -45,7 +45,7 @@ def test_evaluate_json_returns_gate_pass() -> None:
 
     assert result.returncode == 0, result.stderr
     payload = json.loads(result.stdout)
-    assert payload["schema_version"] == "1.0"
+    assert payload["schema_version"] == "1.1"
     assert payload["analysis_type"] == "evaluate"
     assert payload["deterministic_validation"]["quality_gate"]["status"] == "PASS"
 

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from datetime import UTC, datetime
 
 import pytest
@@ -62,7 +63,7 @@ def _service() -> ReportService:
 def test_load_report_exposes_architecture_without_m3_or_m4() -> None:
     payload = report_payload(_builder().for_load(loaded_architecture()))
 
-    assert payload["schema_version"] == "1.0"
+    assert payload["schema_version"] == "1.1"
     assert payload["generated_at"] == "2026-12-02T12:00:00Z"
     assert payload["analysis_type"] == "load"
     assert payload["architecture"]["source_path"] == "workspace.dsl"
@@ -71,6 +72,94 @@ def test_load_report_exposes_architecture_without_m3_or_m4() -> None:
     assert payload["deterministic_validation"] is None
     assert payload["ai_analysis"] is None
     assert "C:\\" not in json.dumps(payload)
+
+
+def test_load_report_exposes_sorted_elements_and_relationships() -> None:
+    payload = report_payload(_builder().for_load(loaded_architecture()))
+    architecture = payload["architecture"]
+
+    assert architecture["counts"] == {
+        "elements": 4,
+        "relationships": 2,
+        "views": 1,
+    }
+    assert [element["id"] for element in architecture["elements"]] == [
+        "api",
+        "db",
+        "sys",
+        "user",
+    ]
+    assert [relationship["id"] for relationship in architecture["relationships"]] == [
+        "rel-api-db",
+        "rel-user-api",
+    ]
+
+    api = next(element for element in architecture["elements"] if element["id"] == "api")
+    assert api == {
+        "id": "api",
+        "architecture_id": None,
+        "type": "CONTAINER",
+        "name": "API",
+        "description": "Element description",
+        "technology": "Python",
+        "parent_id": "sys",
+    }
+
+    user = next(element for element in architecture["elements"] if element["id"] == "user")
+    assert user["parent_id"] is None
+    assert user["architecture_id"] is None
+
+    relation = architecture["relationships"][0]
+    assert relation == {
+        "id": "rel-api-db",
+        "architecture_id": None,
+        "source_id": "api",
+        "destination_id": "db",
+        "description": "Lit et ecrit",
+        "technology": "JDBC",
+    }
+
+    element_ids = {element["id"] for element in architecture["elements"]}
+    assert all(
+        relationship["source_id"] in element_ids for relationship in architecture["relationships"]
+    )
+    assert all(
+        relationship["destination_id"] in element_ids
+        for relationship in architecture["relationships"]
+    )
+
+
+def test_optional_architecture_ids_are_preserved_when_present() -> None:
+    loaded = loaded_architecture()
+    model = loaded.workspace.model
+    elements = tuple(
+        replace(element, architecture_id="stable-api") if element.id == "api" else element
+        for element in model.elements
+    )
+    relationships = tuple(
+        replace(relationship, architecture_id="stable-relation")
+        if relationship.id == "rel-api-db"
+        else relationship
+        for relationship in model.relationships
+    )
+    loaded = replace(
+        loaded,
+        workspace=replace(
+            loaded.workspace,
+            model=replace(model, elements=elements, relationships=relationships),
+        ),
+    )
+
+    payload = report_payload(_builder().for_load(loaded))
+    api = next(element for element in payload["architecture"]["elements"] if element["id"] == "api")
+    relation = next(
+        relationship
+        for relationship in payload["architecture"]["relationships"]
+        if relationship["id"] == "rel-api-db"
+    )
+
+    assert api["architecture_id"] == "stable-api"
+    assert relation["architecture_id"] == "stable-relation"
 
 
 def test_evaluation_report_exposes_only_m3() -> None:
@@ -134,7 +223,7 @@ def test_report_payload_matches_rest_contract(kind: ReportKind) -> None:
         )
 
     validated = ReportResponse.model_validate(report_payload(document))
-    assert validated.schema_version == "1.0"
+    assert validated.schema_version == "1.1"
     assert validated.analysis_type == kind.value
 
 

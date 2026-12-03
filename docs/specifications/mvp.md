@@ -129,7 +129,7 @@ Le MVP doit permettre à un architecte de :
 
 - Commandes : `load`, `evaluate`, `analyze`, `analyze --no-ai`.
 - `--format markdown|json`, Markdown par défaut.
-- Rapport JSON canonique `schema_version: "1.0"`.
+- Rapport JSON canonique `schema_version: "1.1"` (1.0 au M6 ; 1.1 ajoute les éléments et relations C4).
 - Rapport Markdown lisible et échappé.
 - Codes de sortie : `0` succès/PASS, `1` Gate FAIL, `2` usage/validation, `3` erreur technique.
 - Rapport sur `stdout`, logs sur `stderr`.
@@ -543,11 +543,11 @@ Codes stables : `WORKSPACE_NOT_FOUND`, `WORKSPACE_PATH_NOT_ALLOWED`,
 
 Sections obligatoires :
 
-1. `schema_version` (`"1.0"`)
+1. `schema_version` (`"1.1"`)
 2. `generated_at`
 3. `application`
 4. `analysis_type` : `load`, `evaluate` ou `analyze`
-5. `architecture` : identité, description, chemin logique, compteurs, types, vues
+5. `architecture` : identité, description, chemin logique, compteurs, types, vues, éléments et relations (1.1)
 6. `structurizr_version`
 7. `mapping_diagnostics`
 8. `deterministic_validation` : statut global, Quality Gate, synthèse, résultats, findings, recommandations, règles désactivées

@@ -37,7 +37,6 @@ describe('ArchitectureOverview', () => {
     expect(text).toContain('Container View: Système de gestion des interventions')
     expect(text).toContain('Avertissement')
     expect(text).toContain('Un élément ne déclare pas de description.')
-    expect(text).toContain('pas la liste détaillée des éléments ni des relations')
   })
 
   it('shows explicit empty states for counts, views and diagnostics', () => {

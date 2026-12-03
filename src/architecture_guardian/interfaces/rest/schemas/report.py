@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from architecture_guardian.domain.analysis import (
     AnalysisErrorCode,
@@ -18,7 +18,7 @@ from architecture_guardian.domain.analysis import (
     RiskSeverity,
 )
 from architecture_guardian.domain.diagnostics import DiagnosticCode, DiagnosticSeverity
-from architecture_guardian.domain.model import ViewType
+from architecture_guardian.domain.model import ElementType, ViewType
 from architecture_guardian.domain.rules.enums import (
     EvaluationStatus,
     FindingSubject,
@@ -51,6 +51,29 @@ class ViewReport(_ReportModel):
     environment: str | None
 
 
+class ElementReport(_ReportModel):
+    id: str = Field(description="Internal element identifier used by relationships and views.")
+    architecture_id: str | None = Field(
+        description="Optional stable identifier declared by the architecture.id property."
+    )
+    type: ElementType = Field(description="C4 or deployment element type.")
+    name: str = Field(description="Element name from the C4 model.")
+    description: str = Field(description="Element description, possibly empty.")
+    technology: str = Field(description="Declared technology, possibly empty.")
+    parent_id: str | None = Field(description="Internal identifier of the parent element, or null.")
+
+
+class RelationshipReport(_ReportModel):
+    id: str = Field(description="Internal relationship identifier.")
+    architecture_id: str | None = Field(
+        description="Optional stable identifier declared by the architecture.id property."
+    )
+    source_id: str = Field(description="Internal identifier of the source element.")
+    destination_id: str = Field(description="Internal identifier of the destination element.")
+    description: str = Field(description="Relationship description, possibly empty.")
+    technology: str = Field(description="Declared technology or protocol, possibly empty.")
+
+
 class ArchitectureReport(_ReportModel):
     id: str | None
     name: str
@@ -59,6 +82,10 @@ class ArchitectureReport(_ReportModel):
     counts: ArchitectureCounts
     elements_by_type: dict[str, int]
     views: list[ViewReport]
+    elements: list[ElementReport] = Field(description="C4 elements sorted deterministically by id.")
+    relationships: list[RelationshipReport] = Field(
+        description="C4 relationships sorted deterministically by id."
+    )
 
 
 class DiagnosticReport(_ReportModel):
@@ -224,7 +251,7 @@ class AiAnalysisReport(_ReportModel):
 
 
 class ReportResponse(_ReportModel):
-    schema_version: Literal["1.0"]
+    schema_version: Literal["1.1"]
     generated_at: str
     application: ApplicationReport
     analysis_type: Literal["load", "evaluate", "analyze"]

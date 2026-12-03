@@ -155,7 +155,7 @@ def test_json_format_is_parseable_and_versioned(
     captured = capsys.readouterr()
     assert exit_code == 0
     payload = json.loads(captured.out)
-    assert payload["schema_version"] == "1.0"
+    assert payload["schema_version"] == "1.1"
     assert payload["analysis_type"] == "evaluate"
     assert payload["deterministic_validation"] is not None
     assert captured.err == ""

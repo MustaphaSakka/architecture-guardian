@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { Info } from '@lucide/vue'
 import { computed, useId } from 'vue'
 
 import DiagnosticList from '@/components/architecture/DiagnosticList.vue'
@@ -17,7 +16,6 @@ const summaryHeadingId = `architecture-summary-${useId()}`
 const typesHeadingId = `architecture-types-${useId()}`
 const viewsHeadingId = `architecture-views-${useId()}`
 const diagnosticsHeadingId = `architecture-diagnostics-${useId()}`
-const explorationHeadingId = `architecture-exploration-${useId()}`
 
 const typeCounts = computed(() => sortedElementTypeCounts(props.architecture.elements_by_type))
 </script>
@@ -129,23 +127,6 @@ const typeCounts = computed(() => sortedElementTypeCounts(props.architecture.ele
       <div class="mt-3">
         <DiagnosticList :diagnostics="diagnostics" />
       </div>
-    </section>
-
-    <section
-      class="rounded-md border border-border bg-surface p-4 sm:p-5"
-      :aria-labelledby="explorationHeadingId"
-    >
-      <h2 :id="explorationHeadingId" class="text-base font-semibold text-ink">
-        Exploration détaillée
-      </h2>
-      <p class="mt-2 flex gap-2 rounded-md border border-border bg-canvas p-3 text-sm text-muted">
-        <Info class="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-        <span>
-          Le contrat REST actuel expose les compteurs, la répartition par type et les vues, mais pas
-          la liste détaillée des éléments ni des relations. Cette exploration sera disponible
-          lorsque le backend exposera ces données.
-        </span>
-      </p>
     </section>
   </div>
 </template>

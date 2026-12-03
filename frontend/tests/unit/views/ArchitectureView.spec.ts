@@ -52,7 +52,9 @@ describe('ArchitectureView', () => {
       '/architecture?workspace=examples/interventions-non-compliant.dsl',
     )
 
-    expect(wrapper.get('input').element.value).toBe('examples/interventions-non-compliant.dsl')
+    expect((wrapper.get('input[name="workspace-path"]').element as HTMLInputElement).value).toBe(
+      'examples/interventions-non-compliant.dsl',
+    )
     expect(loadArchitectureMock).not.toHaveBeenCalled()
   })
 
@@ -62,7 +64,9 @@ describe('ArchitectureView', () => {
 
     const wrapper = await mountView(pinia)
 
-    expect(wrapper.get('input').element.value).toBe('workspace.dsl')
+    expect((wrapper.get('input[name="workspace-path"]').element as HTMLInputElement).value).toBe(
+      'workspace.dsl',
+    )
     expect(loadArchitectureMock).not.toHaveBeenCalled()
   })
 
@@ -75,7 +79,9 @@ describe('ArchitectureView', () => {
 
     await button?.trigger('click')
 
-    expect(wrapper.get('input').element.value).toBe('examples/interventions-compliant.dsl')
+    expect((wrapper.get('input[name="workspace-path"]').element as HTMLInputElement).value).toBe(
+      'examples/interventions-compliant.dsl',
+    )
     expect(loadArchitectureMock).not.toHaveBeenCalled()
   })
 
@@ -87,7 +93,9 @@ describe('ArchitectureView', () => {
     loadArchitectureMock.mockResolvedValue(makeReport('load'))
     const wrapper = await mountView(pinia)
 
-    await wrapper.get('input').setValue('examples/interventions-compliant.dsl')
+    await wrapper
+      .get('input[name="workspace-path"]')
+      .setValue('examples/interventions-compliant.dsl')
     await wrapper.get('form').trigger('submit')
     await flushPromises()
 
@@ -99,6 +107,9 @@ describe('ArchitectureView', () => {
     expect(session.evaluation).toBeNull()
     expect(session.analysis).toBeNull()
     expect(wrapper.text()).toContain('Architecture chargée')
+    expect(wrapper.text()).toContain('Éléments C4')
+    expect(wrapper.text()).toContain('Relations C4')
+    expect(wrapper.text()).toContain('Client')
   })
 
   it('keeps the previous architecture visible after a failed attempt', async () => {
@@ -108,7 +119,7 @@ describe('ArchitectureView', () => {
     loadArchitectureMock.mockRejectedValue(new ApiError(404, problem('WORKSPACE_NOT_FOUND')))
     const wrapper = await mountView(pinia)
 
-    await wrapper.get('input').setValue('missing.dsl')
+    await wrapper.get('input[name="workspace-path"]').setValue('missing.dsl')
     await wrapper.get('form').trigger('submit')
     await flushPromises()
 
@@ -119,6 +130,36 @@ describe('ArchitectureView', () => {
       'La dernière architecture chargée reste disponible ci-dessous.',
     )
     expect(wrapper.text()).toContain('Architecture chargée')
+    expect(wrapper.text()).toContain('Éléments C4')
+    expect(wrapper.text()).toContain('Client')
+  })
+
+  it('resets explorer filters and selection after a new successful load', async () => {
+    const { pinia, session } = setupStore()
+    session.setArchitecture('workspace.dsl', makeReport('load'))
+    const nextReport = { ...makeReport('load'), generated_at: '2026-12-03T01:00:00Z' }
+    loadArchitectureMock.mockResolvedValue(nextReport)
+    const wrapper = await mountView(pinia)
+
+    const elementSearch = wrapper.findAll('input[type="search"]')[0]
+    await elementSearch?.setValue('planif')
+    const elementButton = wrapper
+      .findAll('button')
+      .find((candidate) => candidate.text().includes('Planificateur'))
+    await elementButton?.trigger('click')
+
+    expect(wrapper.text()).toContain("Détail de l'élément")
+
+    await wrapper
+      .get('input[name="workspace-path"]')
+      .setValue('examples/interventions-compliant.dsl')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+
+    const newSearch = wrapper.findAll('input[type="search"]')[0]
+    expect((newSearch?.element as HTMLInputElement).value).toBe('')
+    expect(wrapper.text()).not.toContain("Détail de l'élément")
+    expect(wrapper.text()).toContain('5 éléments affichés')
   })
 
   it('exposes an explicit evaluation action without triggering it', async () => {

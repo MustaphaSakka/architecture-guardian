@@ -68,6 +68,10 @@ Le contrat JSON est décrit dans [reporting.md](reporting.md). Il contient
 `schema_version`, `analysis_type`, les métadonnées, l'architecture, la section M3
 `deterministic_validation` et/ou la section M4 `ai_analysis`.
 
+Depuis `schema_version` 1.1, `architecture` expose aussi `elements[]` et
+`relationships[]`, triés par identifiant. Cette évolution est additive : les
+champs et compteurs existants restent inchangés.
+
 **Un Quality Gate `FAIL` est un résultat métier et reste en HTTP 200.** De même, une
 analyse M4 `SKIPPED` ou `FAILED` reste en HTTP 200 et apparaît dans `ai_analysis`.
 
@@ -157,7 +161,8 @@ FastAPI expose :
 - `/redoc`
 
 Les schémas de requête, de réponse et d'erreur sont documentés. Le contrat JSON est
-versionné par `schema_version`.
+versionné par `schema_version`. Les schémas `ElementReport` et `RelationshipReport`
+documentent les listes d'éléments et de relations ajoutées en 1.1.
 
 ---
 

@@ -296,7 +296,7 @@ LoadedArchitecture | EvaluationReport (M3) | ArchitectureAnalysisReport (M4)
   → ReportBuilder (références, aucune copie métier)
   → ReportDocument
   → ReportService + ReportRenderer injecté
-      → JsonReportRenderer     (schema_version 1.0)
+      → JsonReportRenderer     (schema_version 1.1)
       → MarkdownReportRenderer (contenu échappé)
   → stdout (CLI) ou réponse HTTP (REST)
 ```
