@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 
 import { useSessionStore } from '@/stores/session'
 
-import { makeReport } from '../../fixtures/reports'
+import { makeAnalysisReport, makeReport } from '../../fixtures/reports'
 
 beforeEach(() => {
   setActivePinia(createPinia())
@@ -42,6 +42,18 @@ describe('session store', () => {
 
     expect(store.evaluation?.analysis_type).toBe('evaluate')
     expect(store.analysis).toBeNull()
+  })
+
+  it('stores the M3 and M4 sections from one analyze report', () => {
+    const store = useSessionStore()
+    const report = makeAnalysisReport()
+
+    store.setAnalyzedReport(report)
+
+    expect(store.analysis).toStrictEqual(report)
+    expect(store.evaluation).toStrictEqual(report)
+    expect(store.hasEvaluation).toBe(true)
+    expect(store.hasAnalysis).toBe(true)
   })
 
   it('resets every session value', () => {

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
-import ElementReferenceLink from '@/components/evaluation/ElementReferenceLink.vue'
+import ElementReferenceLink from '@/components/common/ElementReferenceLink.vue'
 import SeverityBadge from '@/components/common/SeverityBadge.vue'
 import StatusBadge from '@/components/common/StatusBadge.vue'
 import { findingSubjectLabel } from '@/features/evaluation/presentation'

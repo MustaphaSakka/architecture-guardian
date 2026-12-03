@@ -43,6 +43,18 @@ export const useSessionStore = defineStore('session', () => {
     analysis.value = report
   }
 
+  /**
+   * Store one /analyze response.
+   *
+   * The response contains the authoritative M3 evaluation produced by the same
+   * call and the separate M4 analysis. Both are kept, so an M4 change never
+   * removes the latest M3 result.
+   */
+  function setAnalyzedReport(report: ReportResponse): void {
+    evaluation.value = report
+    analysis.value = report
+  }
+
   return {
     workspacePath,
     architecture,
@@ -55,5 +67,6 @@ export const useSessionStore = defineStore('session', () => {
     setArchitecture,
     setEvaluation,
     setAnalysis,
+    setAnalyzedReport,
   }
 })
