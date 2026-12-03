@@ -40,3 +40,7 @@ tools/tmp/
 # Editors
 .vscode/
 .idea/
+
+# Frontend
+node_modules/
+frontend/coverage/
