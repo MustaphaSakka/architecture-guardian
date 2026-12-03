@@ -4,6 +4,7 @@ import type {
   DeterministicValidationReport,
   QualityGateReport,
   ReportResponse,
+  RuleResultReport,
 } from '@/types/api'
 
 /**
@@ -126,6 +127,34 @@ export function makeGate(overrides: Partial<QualityGateReport> = {}): QualityGat
   }
 }
 
+export function makeRuleResult(overrides: Partial<RuleResultReport> = {}): RuleResultReport {
+  return {
+    rule_id: 'SEC-001',
+    rule_name: 'Authentification déclarée',
+    rule_version: '1.0.0',
+    status: 'FAIL',
+    severity: 'HIGH',
+    message: "L'API expose un endpoint sans authentification déclarée.",
+    description: "Toute API exposée doit déclarer un mécanisme d'authentification accepté.",
+    recommendation: 'Déclarer un mécanisme OIDC, OAuth2 ou JWT sur chaque API exposée.',
+    element_ids: ['3'],
+    relationship_ids: [],
+    context: {
+      api_tags: 'api',
+      authentication_property: 'security.authentication',
+    },
+    findings: [
+      {
+        subject: 'ELEMENT',
+        subject_id: '3',
+        message: "L'élément API ne déclare aucune authentification.",
+        context: { tag: 'api' },
+      },
+    ],
+    ...overrides,
+  }
+}
+
 export function makeEvaluation(
   overrides: Partial<DeterministicValidationReport> = {},
 ): DeterministicValidationReport {
@@ -133,19 +162,114 @@ export function makeEvaluation(
     global_status: 'FAIL',
     quality_gate: makeGate({
       status: 'FAIL',
-      blocking_rule_ids: ['SEC-001', 'DB-001'],
+      blocking_rule_ids: ['SEC-001', 'ARCH-002'],
       reason: 'Blocking violations were found.',
     }),
     summary: {
       rules_evaluated: 7,
-      passed: 4,
+      passed: 2,
       failed: 2,
       inconclusive: 1,
-      not_applicable: 0,
-      errors: 0,
+      not_applicable: 1,
+      errors: 1,
       violations_by_severity: { HIGH: 2, MEDIUM: 1 },
     },
-    results: [],
+    results: [
+      makeRuleResult(),
+      makeRuleResult({
+        rule_id: 'DB-001',
+        rule_name: 'Technologies de base autorisées',
+        status: 'PASS',
+        severity: 'HIGH',
+        message: 'La technologie de base de données est autorisée.',
+        description: 'Les bases de données doivent utiliser une technologie autorisée.',
+        recommendation: 'Conserver PostgreSQL.',
+        element_ids: ['4'],
+        context: { database_technology: 'PostgreSQL' },
+        findings: [],
+      }),
+      makeRuleResult({
+        rule_id: 'API-001',
+        rule_name: 'Protocoles de communication autorisés',
+        status: 'INCONCLUSIVE',
+        severity: 'MEDIUM',
+        message: 'Le protocole de certaines relations ne peut pas être déterminé.',
+        description: 'Les relations doivent déclarer un protocole autorisé.',
+        recommendation: 'Déclarer le protocole des relations concernées.',
+        element_ids: ['3'],
+        context: { relationship_scope: 'EXPLICIT' },
+        findings: [],
+      }),
+      makeRuleResult({
+        rule_id: 'ARCH-001',
+        rule_name: 'Vues C4 obligatoires',
+        status: 'FAIL',
+        severity: 'MEDIUM',
+        message: 'La vue de contexte système est absente.',
+        description: 'Les vues systemContext et container doivent être présentes.',
+        recommendation: 'Ajouter la vue de contexte système.',
+        element_ids: [],
+        context: { required_views: 'systemContext,container' },
+        findings: [
+          {
+            subject: 'ARCHITECTURE',
+            subject_id: null,
+            message: 'La vue systemContext est absente.',
+            context: {},
+          },
+        ],
+      }),
+      makeRuleResult({
+        rule_id: 'TECH-001',
+        rule_name: 'Technologie déclarée',
+        status: 'NOT_APPLICABLE',
+        severity: 'LOW',
+        message: 'Aucun container ne requiert de technologie dans ce modèle.',
+        description: 'Les containers doivent déclarer une technologie.',
+        recommendation: 'Aucune action requise.',
+        element_ids: [],
+        context: {},
+        findings: [],
+      }),
+      makeRuleResult({
+        rule_id: 'DOC-001',
+        rule_name: 'Descriptions présentes',
+        status: 'PASS',
+        severity: 'LOW',
+        message: 'Les éléments contrôlés déclarent une description.',
+        description: 'Les éléments doivent déclarer une description.',
+        recommendation: 'Conserver les descriptions.',
+        element_ids: ['2'],
+        context: {},
+        findings: [
+          {
+            subject: 'ELEMENT',
+            subject_id: '2',
+            message: 'Le système déclare une description.',
+            context: {},
+          },
+        ],
+      }),
+      makeRuleResult({
+        rule_id: 'ARCH-002',
+        rule_name: 'Dépendances directes interdites',
+        status: 'ERROR',
+        severity: 'HIGH',
+        message: "La règle n'a pas pu être évaluée sur cet élément.",
+        description: 'Certaines dépendances directes sont interdites.',
+        recommendation: 'Vérifier la configuration de la règle.',
+        element_ids: ['4'],
+        context: { rule_type: 'forbidden_dependencies' },
+        findings: [
+          {
+            subject: 'ELEMENT',
+            subject_id: '4',
+            message: "L'évaluation de l'élément a levé une erreur contrôlée.",
+            context: {},
+          },
+        ],
+      }),
+    ],
     disabled_rule_ids: ['ARCH-003'],
     ...overrides,
   }

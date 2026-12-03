@@ -58,6 +58,26 @@ describe('describeLoadError', () => {
     expect(result.code).toBe('SOMETHING_NEW')
   })
 
+  it('maps a rule catalog failure for an evaluation', () => {
+    const result = describeLoadError(
+      new ApiError(500, problem('RULE_CATALOG_INVALID')),
+      "L'évaluation a échoué",
+    )
+
+    expect(result.title).toBe('Catalogue de règles invalide')
+    expect(result.code).toBe('RULE_CATALOG_INVALID')
+  })
+
+  it('uses the provided fallback title for an unmapped evaluation code', () => {
+    const result = describeLoadError(
+      new ApiError(500, problem('SOMETHING_NEW', 'An internal error occurred.')),
+      "L'évaluation a échoué",
+    )
+
+    expect(result.title).toBe("L'évaluation a échoué")
+    expect(result.code).toBe('SOMETHING_NEW')
+  })
+
   it('maps network and timeout failures to backend unavailability', () => {
     expect(describeLoadError(new NetworkError()).title).toBe('Backend indisponible')
     expect(describeLoadError(new ApiTimeoutError()).title).toBe('Backend indisponible')

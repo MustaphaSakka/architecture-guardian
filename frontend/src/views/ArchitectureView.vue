@@ -18,6 +18,9 @@ const formErrorId = `workspace-load-error-${useId()}`
 const queryPath = computed(() =>
   typeof route.query.workspace === 'string' ? route.query.workspace : '',
 )
+const requestedElementId = computed(() =>
+  typeof route.query.element === 'string' ? route.query.element : null,
+)
 const initialPath = computed(() => queryPath.value || session.workspacePath || '')
 
 async function handleLoad(path: string): Promise<void> {
@@ -79,6 +82,7 @@ onBeforeUnmount(cancel)
         :key="session.architecture.generated_at"
         :elements="session.architecture.architecture.elements"
         :relationships="session.architecture.architecture.relationships"
+        :initial-selected-id="requestedElementId"
       />
     </template>
 

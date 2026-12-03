@@ -162,6 +162,20 @@ describe('ArchitectureView', () => {
     expect(wrapper.text()).toContain('5 éléments affichés')
   })
 
+  it('opens the element referenced by the URL and shows a neutral notice when it is unknown', async () => {
+    const { pinia, session } = setupStore()
+    session.setArchitecture('workspace.dsl', makeReport('load'))
+
+    const existing = await mountView(pinia, '/architecture?element=3')
+    expect(existing.text()).toContain("Détail de l'élément")
+    expect(existing.text()).toContain('API REST')
+
+    const missing = await mountView(pinia, '/architecture?element=ghost')
+    expect(missing.text()).toContain(
+      "L'élément référencé (ghost) est introuvable dans l'architecture chargée.",
+    )
+  })
+
   it('exposes an explicit evaluation action without triggering it', async () => {
     const { pinia, session } = setupStore()
     const previous = makeReport('load')

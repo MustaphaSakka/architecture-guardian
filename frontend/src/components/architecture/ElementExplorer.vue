@@ -82,6 +82,7 @@ watch(
       detailHeading.value?.focus()
     }
   },
+  { immediate: true },
 )
 
 function selectElement(id: string): void {
@@ -174,6 +175,13 @@ function resetFilters(): void {
         Réinitialiser les filtres
       </button>
     </div>
+
+    <p
+      v-if="selectedId !== null && selectedElement === null"
+      class="mt-3 rounded-md border border-warning/30 bg-warning-surface p-3 text-sm text-warning"
+    >
+      L'élément référencé ({{ selectedId }}) est introuvable dans l'architecture chargée.
+    </p>
 
     <div class="mt-4 grid gap-4" :class="selectedElement ? 'lg:grid-cols-2' : ''">
       <div>

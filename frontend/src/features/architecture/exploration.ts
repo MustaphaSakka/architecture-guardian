@@ -1,6 +1,9 @@
 import type { ElementReport, RelationshipReport } from '@/types/api'
+import { normalizeForSearch } from '@/utils/text'
 
 import { elementTypeLabel } from './presentation'
+
+export { normalizeForSearch }
 
 export const ALL_ELEMENT_TYPES = 'ALL'
 
@@ -16,15 +19,6 @@ const C4_TYPE_ORDER = [
 function typeRank(type: string): number {
   const index = C4_TYPE_ORDER.indexOf(type)
   return index === -1 ? C4_TYPE_ORDER.length : index
-}
-
-/** Case- and accent-insensitive normalization for user searches. */
-export function normalizeForSearch(value: string): string {
-  return value
-    .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '')
-    .toLowerCase()
-    .trim()
 }
 
 export interface ElementTypeOption {

@@ -128,6 +128,14 @@ describe('ElementExplorer', () => {
     expect(wrapper.text()).toContain('ghost (élément non chargé)')
   })
 
+  it('shows a neutral notice when the selected id is missing', () => {
+    const wrapper = mountExplorer('ghost')
+
+    expect(wrapper.text()).toContain(
+      "L'élément référencé (ghost) est introuvable dans l'architecture chargée.",
+    )
+  })
+
   it('emits close from the detail panel', async () => {
     const wrapper = mountExplorer('3')
     const closeButton = wrapper

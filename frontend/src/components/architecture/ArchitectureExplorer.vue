@@ -1,16 +1,27 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 
 import ElementExplorer from '@/components/architecture/ElementExplorer.vue'
 import RelationshipExplorer from '@/components/architecture/RelationshipExplorer.vue'
 import type { ElementReport, RelationshipReport } from '@/types/api'
 
-defineProps<{
-  elements: ElementReport[]
-  relationships: RelationshipReport[]
-}>()
+const props = withDefaults(
+  defineProps<{
+    elements: ElementReport[]
+    relationships: RelationshipReport[]
+    initialSelectedId?: string | null
+  }>(),
+  { initialSelectedId: null },
+)
 
-const selectedElementId = ref<string | null>(null)
+const selectedElementId = ref<string | null>(props.initialSelectedId)
+
+watch(
+  () => props.initialSelectedId,
+  (id) => {
+    selectedElementId.value = id
+  },
+)
 
 function selectElement(id: string): void {
   selectedElementId.value = id
