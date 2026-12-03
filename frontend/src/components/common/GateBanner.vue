@@ -5,9 +5,13 @@ import { ShieldCheck, TriangleAlert } from '@lucide/vue'
 
 import type { QualityGateReport } from '@/types/api'
 
-const props = defineProps<{
-  gate: QualityGateReport
-}>()
+const props = withDefaults(
+  defineProps<{
+    gate: QualityGateReport
+    headingLevel?: 2 | 3
+  }>(),
+  { headingLevel: 2 },
+)
 
 const headingId = useId()
 const passed = computed(() => props.gate.status === 'PASS')
@@ -29,9 +33,13 @@ const blockingRules = computed(() => props.gate.blocking_rule_ids.join(', '))
       <ShieldCheck v-if="passed" class="mt-0.5 h-6 w-6 shrink-0" aria-hidden="true" />
       <TriangleAlert v-else class="mt-0.5 h-6 w-6 shrink-0" aria-hidden="true" />
       <div class="min-w-0">
-        <h2 :id="headingId" class="text-base font-semibold sm:text-lg">
+        <component
+          :is="`h${headingLevel}`"
+          :id="headingId"
+          class="text-base font-semibold sm:text-lg"
+        >
           Quality Gate : {{ gate.status }}
-        </h2>
+        </component>
         <p class="mt-1 text-sm">
           {{ passed ? 'Aucune règle bloquante en échec.' : 'Des règles bloquantes sont en échec.' }}
         </p>
