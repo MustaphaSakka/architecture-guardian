@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { ApiError, NetworkError, apiUrl, requestJson } from '@/services/api/http'
+import { ApiError, NetworkError, apiUrl, requestJson, requestText } from '@/services/api/http'
 
-import { jsonResponse } from '../../helpers/fetch'
+import { jsonResponse, textResponse } from '../../helpers/fetch'
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -68,5 +68,47 @@ describe('requestJson', () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')))
 
     await expect(requestJson('/health')).rejects.toBeInstanceOf(NetworkError)
+  })
+})
+
+describe('requestText', () => {
+  it('returns the server text, MIME type and content disposition', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(
+        textResponse('# Rapport', 200, 'text/markdown', 'attachment; filename="rapport.md"'),
+      )
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(
+      requestText('/api/v1/report?format=markdown', {}, {}, 'text/markdown'),
+    ).resolves.toEqual({
+      text: '# Rapport',
+      contentType: 'text/markdown',
+      contentDisposition: 'attachment; filename="rapport.md"',
+    })
+
+    const init = fetchMock.mock.calls[0]?.[1] as RequestInit
+    expect((init.headers as Headers).get('Accept')).toBe('text/markdown')
+  })
+
+  it('maps a problem+json error before reading text', async () => {
+    const problem = {
+      type: 'https://architecture-guardian/errors/internal-error',
+      title: 'Internal Server Error',
+      status: 500,
+      detail: 'An internal error occurred.',
+      instance: '/api/v1/report',
+      code: 'INTERNAL_ERROR',
+      errors: null,
+    }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(jsonResponse(problem, 500, 'application/problem+json')),
+    )
+
+    await expect(requestText('/api/v1/report', {}, {}, 'text/markdown')).rejects.toBeInstanceOf(
+      ApiError,
+    )
   })
 })

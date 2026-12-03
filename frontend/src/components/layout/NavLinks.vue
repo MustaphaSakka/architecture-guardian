@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { Component } from 'vue'
 
-import { Building2, ClipboardCheck, LayoutDashboard, Sparkles } from '@lucide/vue'
+import { Building2, ClipboardCheck, FileText, LayoutDashboard, Sparkles } from '@lucide/vue'
 import { RouterLink } from 'vue-router'
 
 interface NavItem {
@@ -15,6 +15,7 @@ const items: NavItem[] = [
   { label: 'Architecture', to: '/architecture', icon: Building2 },
   { label: 'Évaluation M3', to: '/evaluation', icon: ClipboardCheck },
   { label: 'Analyse M4', to: '/analysis', icon: Sparkles },
+  { label: 'Rapport', to: '/report', icon: FileText },
 ]
 </script>
 

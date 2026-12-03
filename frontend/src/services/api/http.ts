@@ -9,6 +9,12 @@ export interface RequestOptions {
   timeoutMs?: number
 }
 
+export interface TextResponse {
+  text: string
+  contentType: string
+  contentDisposition: string | null
+}
+
 /** A non-2xx response returned by the REST API. */
 export class ApiError extends Error {
   readonly status: number
@@ -80,17 +86,12 @@ async function readBody(response: Response): Promise<unknown> {
   }
 }
 
-/**
- * Perform one JSON request with a bounded timeout.
- *
- * Error responses are normalized to `ApiError`, which keeps the stable
- * `application/problem+json` code returned by the backend.
- */
-export async function requestJson<T>(
+async function performFetch(
   path: string,
-  init: RequestInit = {},
-  options: RequestOptions = {},
-): Promise<T> {
+  init: RequestInit,
+  options: RequestOptions,
+  accept: string,
+): Promise<Response> {
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS
   const signals: AbortSignal[] = [AbortSignal.timeout(timeoutMs)]
   if (options.signal) {
@@ -98,7 +99,7 @@ export async function requestJson<T>(
   }
 
   const headers = new Headers(init.headers)
-  headers.set('Accept', 'application/json')
+  headers.set('Accept', accept)
   if (init.body !== undefined && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json')
   }
@@ -125,5 +126,38 @@ export async function requestJson<T>(
     throw new ApiError(response.status, isProblemDetail(body) ? body : null)
   }
 
+  return response
+}
+
+/**
+ * Perform one JSON request with a bounded timeout.
+ *
+ * Error responses are normalized to `ApiError`, which keeps the stable
+ * `application/problem+json` code returned by the backend.
+ */
+export async function requestJson<T>(
+  path: string,
+  init: RequestInit = {},
+  options: RequestOptions = {},
+): Promise<T> {
+  const response = await performFetch(path, init, options, 'application/json')
   return (await readBody(response)) as T
+}
+
+/**
+ * Perform one text request (JSON or Markdown export) with the same error
+ * normalization as JSON requests. The caller checks the returned MIME type.
+ */
+export async function requestText(
+  path: string,
+  init: RequestInit = {},
+  options: RequestOptions = {},
+  accept = '*/*',
+): Promise<TextResponse> {
+  const response = await performFetch(path, init, options, accept)
+  return {
+    text: await response.text(),
+    contentType: response.headers.get('content-type') ?? '',
+    contentDisposition: response.headers.get('content-disposition'),
+  }
 }

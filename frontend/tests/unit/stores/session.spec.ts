@@ -23,14 +23,14 @@ describe('session store', () => {
   it('clears downstream results when a new architecture is loaded', () => {
     const store = useSessionStore()
     store.setArchitecture('workspace.dsl', makeReport('load'))
-    store.setEvaluation(makeReport('evaluate'))
-    store.setAnalysis(makeReport('analyze'))
+    store.setAnalyzedReport(makeAnalysisReport(), true)
 
     store.setArchitecture('examples/other.dsl', makeReport('load'))
 
     expect(store.workspacePath).toBe('examples/other.dsl')
     expect(store.evaluation).toBeNull()
     expect(store.analysis).toBeNull()
+    expect(store.analysisRequestedAi).toBeNull()
   })
 
   it('clears the analysis when a new evaluation is stored', () => {
@@ -48,10 +48,11 @@ describe('session store', () => {
     const store = useSessionStore()
     const report = makeAnalysisReport()
 
-    store.setAnalyzedReport(report)
+    store.setAnalyzedReport(report, true)
 
     expect(store.analysis).toStrictEqual(report)
     expect(store.evaluation).toStrictEqual(report)
+    expect(store.analysisRequestedAi).toBe(true)
     expect(store.hasEvaluation).toBe(true)
     expect(store.hasAnalysis).toBe(true)
   })
@@ -59,8 +60,7 @@ describe('session store', () => {
   it('resets every session value', () => {
     const store = useSessionStore()
     store.setArchitecture('workspace.dsl', makeReport('load'))
-    store.setEvaluation(makeReport('evaluate'))
-    store.setAnalysis(makeReport('analyze'))
+    store.setAnalyzedReport(makeAnalysisReport(), false)
 
     store.reset()
 
@@ -68,5 +68,6 @@ describe('session store', () => {
     expect(store.architecture).toBeNull()
     expect(store.evaluation).toBeNull()
     expect(store.analysis).toBeNull()
+    expect(store.analysisRequestedAi).toBeNull()
   })
 })

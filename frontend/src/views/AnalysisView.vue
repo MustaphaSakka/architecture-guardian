@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Info } from '@lucide/vue'
-import { computed, onBeforeUnmount, ref } from 'vue'
+import { computed, onBeforeUnmount } from 'vue'
 import { RouterLink } from 'vue-router'
 
 import AnalysisLaunchCard from '@/components/analysis/AnalysisLaunchCard.vue'
@@ -16,7 +16,6 @@ import { useSessionStore } from '@/stores/session'
 
 const session = useSessionStore()
 const { loading, problem, run, cancel } = useAnalysisRunner()
-const lastRequestedAi = ref<boolean | null>(null)
 
 onBeforeUnmount(cancel)
 
@@ -30,11 +29,8 @@ const announcement = computed(() =>
   analysisStatusAnnouncement(analysisReport.value?.status ?? null),
 )
 
-async function analyze(enableAi: boolean): Promise<void> {
-  const succeeded = await run(enableAi)
-  if (succeeded) {
-    lastRequestedAi.value = enableAi
-  }
+function analyze(enableAi: boolean): void {
+  void run(enableAi)
 }
 </script>
 
@@ -106,7 +102,7 @@ async function analyze(enableAi: boolean): Promise<void> {
         <AnalysisStatusNotice
           v-if="analysisReport.status !== 'COMPLETED'"
           :analysis="analysisReport"
-          :requested-ai="lastRequestedAi"
+          :requested-ai="session.analysisRequestedAi"
         />
 
         <template v-else>

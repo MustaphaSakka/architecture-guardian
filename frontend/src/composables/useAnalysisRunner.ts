@@ -47,7 +47,7 @@ export function useAnalysisRunner(): AnalysisRunner {
       const report = await analyzeArchitecture(workspacePath, enableAi, {
         signal: controller.signal,
       })
-      session.setAnalyzedReport(report)
+      session.setAnalyzedReport(report, enableAi)
       return true
     } catch (caught) {
       if (caught instanceof DOMException && caught.name === 'AbortError') {

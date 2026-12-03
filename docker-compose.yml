@@ -32,3 +32,16 @@ services:
       timeout: 5s
       start_period: 10s
       retries: 3
+
+  web:
+    build:
+      context: ./frontend
+    image: architecture-guardian-web:local
+    init: true
+    ports:
+      # Same-origin Nginx proxy; expose only on the host loopback.
+      - "127.0.0.1:8080:80"
+    depends_on:
+      api:
+        condition: service_healthy
+

@@ -26,6 +26,12 @@ export const routes: RouteRecordRaw[] = [
     meta: { title: 'Analyse M4' },
   },
   {
+    path: '/report',
+    name: 'report',
+    component: () => import('@/views/ReportView.vue'),
+    meta: { title: 'Rapport' },
+  },
+  {
     path: '/:pathMatch(.*)*',
     name: 'not-found',
     component: () => import('@/views/NotFoundView.vue'),

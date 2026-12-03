@@ -4,8 +4,8 @@
 
 Architecture Guardian analyse un modèle d'architecture C4 décrit en Structurizr DSL, exécute des règles de conformité déterministes, produit un rapport exploitable et propose une analyse qualitative optionnelle via OpenCode Go et DeepSeek V4.1 Flash.
 
-> **Statut :** Milestone 6 — API REST, CLI et reporting JSON/Markdown réalisés et testés. M7 non démarré.
-> Le socle charge un workspace DSL, le mappe vers le modèle C4 interne, évalue un catalogue YAML de règles, calcule un quality gate et produit une analyse qualitative séparée. M2, M3 et M4 sont exposés via REST, MCP et CLI sans duplication de logique métier. Le test live OpenCode Go n'a pas été exécuté faute de clé `OPENCODE_API_KEY` ; le mode mock est la référence reproductible.
+> **Statut :** Milestone 7 — interface web Vue.js 3 + TypeScript réalisée et testée ; validation utilisateur finale en attente.
+> Le socle M1–M6 reste inchangé : chargement du workspace DSL, mapping C4, catalogue YAML de règles, quality gate, analyse qualitative séparée, REST, MCP et CLI. Le frontend couvre le Dashboard, le chargement et l'exploration C4, M3, M4 et le rapport consolidé JSON/Markdown. Le test live OpenCode Go n'a pas été exécuté faute de clé `OPENCODE_API_KEY` ; le mode mock est la référence reproductible.
 
 ---
 
@@ -169,7 +169,12 @@ Versions vérifiées sur PyPI et la documentation officielle le **29/11/2026**. 
 | Client HTTP | httpx2 2.16.2 (runtime) | **Validé** (M4, transport sans retry) |
 | MCP | SDK `mcp` 2.3.0, `MCPServer`, transport stdio | **Validé** (M5, client stdio réel) |
 | CLI | `argparse` (stdlib), entry point `architecture-guardian` | **Validé** (M6) |
-| Reporting | JSON `schema_version` 1.0 + Markdown, sans dépendance | **Validé** (M6) |
+| Reporting | JSON `schema_version` 1.1 + Markdown, sans dépendance | **Validé** (M6, contrat 1.1 au M7) |
+| Frontend | Vue.js 3.5, TypeScript 5.9 strict, Vite 8 | **Validé** (M7) |
+| État frontend | Pinia 3, Vue Router 4 | **Validé** (M7) |
+| UI | Tailwind CSS 4, composants natifs, Lucide | **Validé** (M7) |
+| Tests frontend | Vitest 5, Vue Test Utils, axe-core | **Validé** (M7) |
+| Serving frontend | Nginx same-origin, proxy `/api` et `/health` | **Validé** (M7) |
 | Architecture as Code | Structurizr 2026.09.19 — WAR SHA-256 `AC1A2806…90F1` | **Validé** (validate, export et mapping testés M2) |
 | Runtime Structurizr | Java 27 local, Java 21 dans Docker | **Validé** (M2) |
 | Mapping JSON | JSON Structurizr → modèle C4 interne | **Validé** (M2) |
@@ -198,6 +203,7 @@ Versions vérifiées sur PyPI et la documentation officielle le **29/11/2026**. 
 | [docs/rest-api.md](docs/rest-api.md) | API REST M6, contrats, erreurs, exemples et sécurité |
 | [docs/cli.md](docs/cli.md) | CLI M6, commandes, formats et codes de sortie |
 | [docs/reporting.md](docs/reporting.md) | Contrat JSON, rendu Markdown, séparation M3/M4 |
+| [docs/frontend.md](docs/frontend.md) | Interface web M7, routes, état, reporting, tests et Docker |
 | [docs/roadmap.md](docs/roadmap.md) | Roadmap M0 à M9 et évolutions hors MVP |
 | [docs/decisions/](docs/decisions/) | Architecture Decision Records |
 
@@ -408,6 +414,36 @@ détaillée : [docs/rest-api.md](docs/rest-api.md).
 uv run uvicorn architecture_guardian.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
+### Interface web M7
+
+Le backend doit être démarré sur `127.0.0.1:8000`. Dans un second terminal :
+
+```powershell
+cd frontend
+npm install
+npm run dev
+```
+
+Vite sert l'interface sur `http://127.0.0.1:5173` et proxyfie `/api` et `/health` vers le
+backend. Aucune CORS n'est nécessaire. `VITE_API_BASE_URL` est vide par défaut (même
+origine) et ne doit jamais contenir de secret.
+
+Parcours : Dashboard → Architecture (chargement, exploration C4) → Évaluation M3 →
+Analyse M4 → Rapport (`/report`, export JSON/Markdown généré par le backend).
+
+Commandes de vérification frontend :
+
+```powershell
+cd frontend
+npm run typecheck
+npm run lint
+npm run format:check
+npm test
+npm run build
+```
+
+Documentation détaillée : [docs/frontend.md](docs/frontend.md).
+
 ### Health check
 
 ```powershell
@@ -437,7 +473,12 @@ docker run --rm -p 127.0.0.1:8000:8000 architecture-guardian:m6
 docker compose up --build
 ```
 
-L'image contient Python 3.13, Java 21, le WAR vérifié, les règles YAML, l'application, la CLI et le serveur MCP. Elle s'exécute avec l'utilisateur non-root `guardian`, expose `GET /health` et possède un healthcheck Docker. Taille observée au M6 : environ 1,1 Go (WAR, JRE, MCP et CLI inclus).
+L'image backend contient Python 3.13, Java 21, le WAR vérifié, les règles YAML, l'application, la CLI et le serveur MCP. Elle s'exécute avec l'utilisateur non-root `guardian`, expose `GET /health` et possède un healthcheck Docker. Taille observée au M6 : environ 1,1 Go (WAR, JRE, MCP et CLI inclus).
+
+`docker compose up --build` démarre également le service `web` M7 : le frontend est
+construit par Vite, servi par Nginx et proxyfie `/api` et `/health` vers `api:8000`.
+L'interface est disponible sur `http://127.0.0.1:8080`. Le port web est publié uniquement
+sur la boucle locale ; l'architecture est same-origin, sans CORS.
 
 Dans le conteneur, Uvicorn écoute sur `0.0.0.0` ; côté hôte, le port est publié uniquement sur `127.0.0.1` pour éviter d'exposer l'API sans authentification sur le réseau.
 
@@ -497,7 +538,15 @@ Sans ces variables, il est ignoré. Aucun test unitaire n'appelle le réseau.
 | `docker build -t architecture-guardian:m6 .` | M6 | **Testé** |
 | `docker run --rm -p 127.0.0.1:8000:8000 architecture-guardian:m6` | M6 | **Testé** |
 | `docker run --rm architecture-guardian:m6 architecture-guardian evaluate workspace.dsl --format json` | M6 | **Testé** |
-| Interface Web Vue.js 3 + TypeScript | M7 | À venir |
+| `cd frontend && npm run typecheck` | M7 | **Testé** |
+| `cd frontend && npm run lint` | M7 | **Testé** |
+| `cd frontend && npm run format:check` | M7 | **Testé** |
+| `cd frontend && npm test` | M7 | **Testé** (54 fichiers, 244 tests) |
+| `cd frontend && npm run build` | M7 | **Testé** |
+| `docker build -t architecture-guardian-web:local frontend` | M7 | **Testé** |
+| `docker build -t architecture-guardian:m7-backend .` | M7 | **Testé** |
+| Intégration Nginx + API (Docker) | M7 | **Testée** (health, SPA, load 1.1, M3 PASS, M4 mock, 404 problem+json) |
+| Interface Web Vue.js 3 + TypeScript | M7 | **Réalisée et testée** ; validation utilisateur en attente |
 | GitLab CI/CD | M8 | À venir |
 | Terraform / AWS | M9 | À venir |
 

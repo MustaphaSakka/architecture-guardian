@@ -61,7 +61,7 @@ export function buildJourney(input: JourneyInput): JourneyStep[] {
       title: 'Rapports',
       description: 'Consulter ou télécharger le rapport JSON ou Markdown.',
       status: input.hasEvaluation ? 'completed' : 'not-started',
-      to: input.hasEvaluation ? '/evaluation' : '/architecture',
+      to: input.hasEvaluation ? '/report' : '/architecture',
       actionLabel: input.hasEvaluation ? 'Voir le rapport' : "Charger d'abord",
     },
   ]

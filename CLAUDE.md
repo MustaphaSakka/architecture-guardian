@@ -13,9 +13,11 @@ Ce fichier est le référentiel permanent des instructions destinées à Claude 
 - **Milestone 2** : terminé et validé.
 - **Milestone 3** : terminé et validé.
 - **Milestone 4** : terminé et validé.
-- **Milestone 5** : serveur MCP stdio réalisé et testé.
-- **Milestone 6** : API REST, CLI `architecture-guardian` et reporting JSON/Markdown réalisés et testés ; validation utilisateur finale en attente. Ne pas commencer M7 sans validation explicite.
+- **Milestone 5** : serveur MCP stdio réalisé, testé et validé.
+- **Milestone 6** : API REST, CLI `architecture-guardian` et reporting JSON/Markdown réalisés, testés et validés.
+- **Milestone 7** : interface web Vue.js 3 + TypeScript réalisée et testée (dashboard, exploration C4, M3, M4, reporting, build Vite, Docker Nginx same-origin). Validation utilisateur finale en attente. **Ne pas commencer M8 sans validation explicite.**
 - Le socle M6 charge un workspace, l'évalue avec un catalogue YAML, calcule un quality gate, produit une analyse qualitative séparée et expose les cas d'utilisation via REST (`/api/v1/architectures/load|evaluate|analyze`), MCP (`load_architecture`, `evaluate_architecture`, `analyze_architecture`) et CLI (`load`, `evaluate`, `analyze`).
+- Le frontend M7 consomme uniquement l'API REST, conserve la séparation M3/M4, ne duplique aucune règle métier et expose `/report` pour la restitution et l'export JSON/Markdown produits par le backend.
 - REST et CLI partagent la même couche de reporting (`ReportDocument`, `ReportService`) ; REST renvoie le rapport JSON par défaut et Markdown avec `?format=markdown`.
 - Le test live OpenCode Go n'a pas été exécuté faute de clé `OPENCODE_API_KEY`. Le mode mock est la référence reproductible.
 
@@ -115,6 +117,8 @@ scripts/
 ├── analyze_architecture.py    # démonstration M3 + M4
 └── report_serialization.py    # sérialisation de présentation partagée
 ```
+
+L'interface web M7 réside dans `frontend/` (Vue.js 3, TypeScript strict, Vite, Pinia, Vue Router, Tailwind, Vitest, axe-core). Elle appelle uniquement l'API REST, conserve la séparation M3/M4 et ne reproduit aucune règle métier.
 
 Cette organisation peut être ajustée si une meilleure séparation est démontrée, mais les règles de dépendance ne changent pas.
 
@@ -337,6 +341,8 @@ Règles minimales, applicables à tout code futur :
 - Tests M4 hors réseau : contexte sûr, expurgation, troncature, relations implicites, schéma Pydantic, erreurs HTTP, timeout, rate limit, refus, grounding, isolation M3/M4, modes mock et désactivé.
 - Test live OpenCode Go marqué `live_ai`, nécessitant `GUARDIAN_AI_LIVE_TESTS=true` et `OPENCODE_API_KEY` ; jamais automatique.
 - Tests M5 : handlers, mapping, schémas, erreurs, sécurité des chemins, annotations, `MCPServer`, et client stdio réel.
+- Tests frontend M7 : services REST, store Pinia, composables, composants, vues, reporting/export, navigation et accessibilité axe-core.
+- Validation frontend complète : `npm run typecheck`, `npm run lint`, `npm run format:check`, `npm test`, `npm run build`.
 
 ### Règles
 
@@ -363,7 +369,7 @@ Une tâche est terminée lorsque :
 
 ## 10. Commandes du projet
 
-Les commandes M1/M2/M3/M4/M5 sont opérationnelles et ont été exécutées avec succès, à l'exception du test live OpenCode Go faute de clé. Les commandes M6 restent à définir.
+Les commandes M1 à M7 sont opérationnelles et ont été exécutées avec succès, à l'exception du test live OpenCode Go faute de clé. Les commandes frontend sont exécutées depuis `frontend/`.
 
 | Commande | Milestone | Statut |
 |---|---|---|
@@ -400,6 +406,14 @@ Les commandes M1/M2/M3/M4/M5 sont opérationnelles et ont été exécutées avec
 | `docker build -t architecture-guardian:m6 .` | M6 | Testé |
 | `docker run --rm -p 127.0.0.1:8000:8000 architecture-guardian:m6` | M6 | Testé |
 | `docker run --rm architecture-guardian:m6 architecture-guardian evaluate workspace.dsl --format json` | M6 | Testé |
+| `cd frontend && npm run typecheck` | M7 | Testé |
+| `cd frontend && npm run lint` | M7 | Testé |
+| `cd frontend && npm run format:check` | M7 | Testé |
+| `cd frontend && npm test` | M7 | Testé (54 fichiers, 244 tests) |
+| `cd frontend && npm run build` | M7 | Testé |
+| `docker build -t architecture-guardian-web:local frontend` | M7 | Testé |
+| `docker build -t architecture-guardian:m7-backend .` | M7 | Testé |
+| Intégration Nginx + API (Docker) | M7 | Testée (health, SPA, load 1.1, M3 PASS, M4 mock, 404 problem+json) |
 
 Ne jamais inventer une commande ou la présenter comme opérationnelle avant de l'avoir exécutée. Mettre ce tableau à jour à chaque milestone.
 
@@ -416,9 +430,9 @@ Ne jamais inventer une commande ou la présenter comme opérationnelle avant de 
 | **M2** | Structurizr, validation DSL, export JSON, modèle C4 interne, image Docker — terminé et validé |
 | **M3** | Moteur de règles YAML et catalogue initial — terminé et validé |
 | **M4** | Analyse IA optionnelle OpenCode Go/DeepSeek, mode mock, contexte sûr et grounding — terminé et validé |
-| **M5** | Serveur MCP stdio (load/evaluate/analyze) — réalisé et testé ; comparaison différée |
-| **M6** | API REST, CLI et reporting JSON/Markdown — réalisé et testé ; validation utilisateur finale en attente |
-| **M7** | Interface Web Vue.js 3 + TypeScript |
+| **M5** | Serveur MCP stdio (load/evaluate/analyze) — réalisé, testé et validé ; comparaison différée |
+| **M6** | API REST, CLI et reporting JSON/Markdown — réalisé, testé et validé |
+| **M7** | Interface Web Vue.js 3 + TypeScript — réalisée et testée (frontend, build, Docker Nginx) ; validation utilisateur en attente |
 | **M8** | GitLab CI/CD, artifacts et quality gates |
 | **M9** | Terraform et infrastructure AWS |
 
@@ -489,6 +503,8 @@ Pendant l'implémentation :
 | Authentification de l'API REST | Hors M6 | À décider avant toute exposition réseau non locale |
 | Rapport HTML dérivé | Différé (ADR-009 amendé par ADR-012) | Markdown livré au M6 ; HTML à étudier ultérieurement |
 | Politique de licence | En attente | Décider avant publication |
+| Validation utilisateur M7 | En attente | Attendre la validation avant toute intervention M8 |
+| Audit RGAA complet | À faire | Contrastes, zoom/reflow, lecteurs d'écran ; axe-core seul ne certifie pas |
 
 ---
 
@@ -503,5 +519,6 @@ Pendant l'implémentation :
 - [Documentation de l'API REST](docs/rest-api.md)
 - [Documentation de la CLI](docs/cli.md)
 - [Documentation du reporting](docs/reporting.md)
+- [Documentation de l'interface web M7](docs/frontend.md)
 - [Roadmap](docs/roadmap.md)
 - [ADR](docs/decisions/)

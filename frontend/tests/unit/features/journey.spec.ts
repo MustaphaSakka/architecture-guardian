@@ -33,7 +33,7 @@ describe('buildJourney', () => {
       'not-started',
       'completed',
     ])
-    expect(steps[3]?.to).toBe('/evaluation')
+    expect(steps[3]?.to).toBe('/report')
     expect(steps[3]?.actionLabel).toBe('Voir le rapport')
   })
 
