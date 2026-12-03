@@ -1,24 +1,8 @@
 <script setup lang="ts">
-import { RouterLink } from 'vue-router'
 import { useId } from 'vue'
+import { RouterLink } from 'vue-router'
 
-interface ExampleWorkspace {
-  label: string
-  path: string
-}
-
-const NOMINAL_EXAMPLES: ExampleWorkspace[] = [
-  { label: 'Workspace de référence', path: 'workspace.dsl' },
-  { label: 'Conforme', path: 'examples/interventions-compliant.dsl' },
-  { label: 'Non conforme', path: 'examples/interventions-non-compliant.dsl' },
-  { label: 'Incomplète', path: 'examples/interventions-incomplete.dsl' },
-  { label: 'Minimale', path: 'examples/interventions-minimal.dsl' },
-]
-
-const ERROR_EXAMPLE: ExampleWorkspace = {
-  label: 'DSL invalide',
-  path: 'examples/invalid.dsl',
-}
+import { ERROR_EXAMPLE, NOMINAL_EXAMPLES } from '@/features/architecture/workspaceExamples'
 
 const headingId = useId()
 </script>
