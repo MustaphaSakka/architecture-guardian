@@ -59,34 +59,50 @@ le mode mock est la référence reproductible.
 
 ## 3. C4 — Containers
 
+Vue par responsabilités : l'utilisateur en entrée, les interfaces alignées, le cœur
+applicatif au centre, puis les ressources et services externes. Cette disposition
+verticale évite les relations diagonales entre interfaces et cœur.
+
 ```mermaid
-C4Container
-  title Architecture Guardian — Containers
+flowchart TB
+  architect["<b>Architecte</b><br/><i>[Person]</i><br/>Utilisateur principal"]
 
-  Person(architect, "Architecte", "Utilisateur principal")
+  subgraph Interfaces["Interfaces"]
+    direction LR
+    web["<b>Interface web</b><br/><i>[Container: Vue.js 3, TypeScript, Nginx]</i><br/>Dashboard, exploration C4, M3, M4, rapport et export"]
+    rest["<b>API REST</b><br/><i>[Container: FastAPI]</i><br/>Expose les cas d'utilisation en HTTP/JSON ou Markdown"]
+    mcp["<b>Serveur MCP</b><br/><i>[Container: SDK MCP Python (MCPServer, stdio)]</i><br/>Expose les cas d'utilisation aux clients MCP"]
+    cli["<b>CLI</b><br/><i>[Container: Python]</i><br/>Exécution locale et CI"]
+  end
 
-  Container(web, "Interface web", "Vue.js 3, TypeScript, Nginx", "Dashboard, exploration C4, M3, M4, rapport et export")
-  Container(rest, "API REST", "FastAPI", "Expose les cas d'utilisation en HTTP/JSON ou Markdown")
-  Container(mcp, "Serveur MCP", "SDK MCP Python (MCPServer, stdio)", "Expose les cas d'utilisation aux clients MCP")
-  Container(cli, "CLI", "Python", "Exécution locale et CI")
+  core["<b>Cœur applicatif</b><br/><i>[Container: Python]</i><br/>Domaine, cas d'utilisation, ports, services, reporting"]
 
-  Container(core, "Cœur applicatif", "Python", "Domaine, cas d'utilisation, ports, services, reporting")
+  subgraph Ressources["Ressources et services externes"]
+    direction LR
+    files["<b>Fichiers</b><br/><i>[Container: Système de fichiers]</i><br/>Workspaces DSL, règles YAML, rapports générés à la demande"]
+    structurizr["<b>Structurizr</b><br/><i>[Software System]</i><br/>Validation et export JSON"]
+    opencode["<b>API OpenCode Go</b><br/><i>[Software System]</i><br/>Analyse IA optionnelle"]
+  end
 
-  Container(files, "Fichiers", "Système de fichiers", "Workspaces DSL, règles YAML, rapports générés à la demande")
+  architect -->|Navigateur| web
+  architect -->|Outils MCP| mcp
+  architect -->|Commandes| cli
+  web -->|Appels HTTP same-origin via Nginx| rest
+  rest -->|Appelle les cas d'utilisation| core
+  mcp -->|Appelle les cas d'utilisation| core
+  cli -->|Appelle les cas d'utilisation| core
+  core -->|Subprocess sans shell| structurizr
+  core -->|Chat Completions via httpx2, si activé| opencode
+  core -->|Lecture allowlistée ; aucun rapport persisté| files
 
-  System_Ext(structurizr, "Structurizr", "Validation et export JSON")
-  System_Ext(opencode, "API OpenCode Go", "Analyse IA optionnelle")
-
-  Rel(architect, web, "Navigateur")
-  Rel(architect, mcp, "Outils MCP")
-  Rel(architect, cli, "Commandes")
-  Rel(web, rest, "Appels HTTP same-origin via Nginx")
-  Rel(rest, core, "Appelle les cas d'utilisation")
-  Rel(mcp, core, "Appelle les cas d'utilisation")
-  Rel(cli, core, "Appelle les cas d'utilisation")
-  Rel(core, structurizr, "Subprocess sans shell")
-  Rel(core, opencode, "Chat Completions via httpx2, si activé")
-  Rel(core, files, "Lecture allowlistée ; aucun rapport persisté")
+  classDef person fill:#08427b,color:#fff,stroke:#052e56,stroke-width:2px
+  classDef container fill:#438dd5,color:#fff,stroke:#2e6295,stroke-width:2px
+  classDef external fill:#8c8c8c,color:#fff,stroke:#666,stroke-width:2px
+  classDef boundary fill:#f7f7f7,color:#333,stroke:#b0b0b0,stroke-dasharray:4 4
+  class architect person
+  class web,rest,mcp,cli,core,files container
+  class structurizr,opencode external
+  class Interfaces,Ressources boundary
 ```
 
 ---
