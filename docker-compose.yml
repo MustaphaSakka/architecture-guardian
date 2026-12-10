@@ -16,8 +16,9 @@ services:
       GUARDIAN_STRUCTURIZR_TIMEOUT_SECONDS: "120"
       # AI disabled by default. For a live run, pass OPENCODE_API_KEY at runtime;
       # never commit the key or bake it into the image.
-      GUARDIAN_AI_ENABLED: "false"
+      GUARDIAN_AI_ENABLED: "true"
       GUARDIAN_AI_PROVIDER: opencode_go
+      OPENCODE_API_KEY: ${OPENCODE_API_KEY}
     volumes:
       - ./architecture:/app/architecture:ro
       - ./rules:/app/rules:ro
