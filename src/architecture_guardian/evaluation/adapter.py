@@ -41,8 +41,17 @@ class AdaptationResult:
     errors: tuple[str, ...] = ()
 
 
-def adapt_case(case: DatasetCase) -> AdaptationResult:
-    """Build an EvaluationReport without leaking expected outputs or case descriptions."""
+def adapt_case(
+    case: DatasetCase,
+    *,
+    include_relationship_descriptions: bool = True,
+) -> AdaptationResult:
+    """Build an EvaluationReport without leaking expected outputs or case descriptions.
+
+    Relationship descriptions are architectural facts but can also state the
+    expected risk. They are configurable so both a realistic (B) and a
+    bias-control (A) context can be produced.
+    """
     architecture = case.payload.architecture
     errors: list[str] = []
     warnings: list[str] = []
@@ -151,7 +160,7 @@ def adapt_case(case: DatasetCase) -> AdaptationResult:
                 structurizr_id=relationship_id,
                 source_id=relationship.source,
                 destination_id=relationship.destination,
-                description=relationship.description,
+                description=(relationship.description if include_relationship_descriptions else ""),
                 technology="",
                 tags=frozenset(),
                 properties={},

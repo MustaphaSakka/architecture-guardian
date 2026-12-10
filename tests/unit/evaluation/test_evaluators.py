@@ -200,6 +200,39 @@ def test_aggregate_excludes_non_completed_cases_from_quality_denominators() -> N
     assert run.total_cases - run.completed_cases == 1
 
 
+def test_one_to_one_matching_does_not_double_count() -> None:
+    case = make_case(
+        expected_risks=[
+            ExpectedRisk(
+                title="Accès direct du portail à la base de données",
+                category="architecture",
+                evidence="portal -> database",
+                severity="HIGH",
+                recommendation="Introduire une API.",
+            ),
+            ExpectedRisk(
+                title="Risque totalement différent et absent",
+                category="other",
+                evidence="unknown",
+                severity="LOW",
+                recommendation="Aucune.",
+            ),
+        ]
+    )
+    case.expected.expected_risk_count = 2
+    result = make_result(report=make_report())
+
+    pairs = match_case(case, result)
+    metrics = score_case(case, result, pairs)
+    names = {metric.name: metric.value for metric in metrics.item_metrics()}
+
+    assert metrics.matched_count == 1
+    assert metrics.expected_count == 2
+    assert metrics.false_discovery_count == 0
+    assert names["risk_detection_rate"] == 0.5
+    assert names["false_discovery_rate"] == 0.0
+
+
 def test_recommendation_quality_uses_judge_scores() -> None:
     case = make_case()
     result = make_result(report=make_report())

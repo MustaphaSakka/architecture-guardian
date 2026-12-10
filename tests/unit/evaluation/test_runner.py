@@ -120,12 +120,18 @@ async def test_run_item_invalid_dataset_case() -> None:
         expected_output=raw_expected,
         metadata=raw_metadata,
     )
+    fake_analyze = FakeAnalyze()
+    runner = EvaluationRunner(
+        settings=_settings(),
+        analyze=cast(AnalyzeArchitecture, fake_analyze),
+    )
 
-    result = await _runner()._run_item(item)
+    result = await runner._run_item(item)
 
     assert result.status is CaseStatus.DATASET_INVALID
     assert result.error_code is not None
     assert result.dataset_errors
+    assert fake_analyze.evaluations == []
 
 
 async def test_run_item_records_analysis_failure() -> None:

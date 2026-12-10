@@ -36,6 +36,22 @@ def test_maps_domain_types_and_synthetic_parent() -> None:
     assert elements["__dataset_root__"].type is ElementType.SOFTWARE_SYSTEM
 
 
+def test_relationship_descriptions_can_be_omitted_without_changing_structure() -> None:
+    case = make_case()
+
+    included = adapt_case(case, include_relationship_descriptions=True)
+    omitted = adapt_case(case, include_relationship_descriptions=False)
+
+    assert included.evaluation is not None
+    assert omitted.evaluation is not None
+    included_relationships = included.evaluation.workspace.model.relationships
+    omitted_relationships = omitted.evaluation.workspace.model.relationships
+    assert included_relationships[0].description == "Accès direct aux données"
+    assert omitted_relationships[0].description == ""
+    assert included_relationships[0].source_id == omitted_relationships[0].source_id
+    assert included_relationships[0].destination_id == (omitted_relationships[0].destination_id)
+
+
 def test_does_not_leak_case_description_or_expected_output() -> None:
     expected_title = "Dépendance à un fournisseur externe unique"
     case = make_case(

@@ -108,6 +108,7 @@ class Settings(BaseSettings):
         min_length=1,
     )
     eval_max_concurrency: int = Field(default=1, ge=1, le=20)
+    eval_include_relationship_descriptions: bool = True
     eval_judge_model: str | None = None
     eval_judge_prompt_version: str = Field(default="judge-v1", min_length=1)
     eval_judge_max_output_tokens: int = Field(default=1024, gt=0)

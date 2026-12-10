@@ -79,7 +79,11 @@ class PreparedCase:
         return self.case is not None and not self.errors
 
 
-def prepare_cases(dataset: DatasetLike) -> tuple[PreparedCase, ...]:
+def prepare_cases(
+    dataset: DatasetLike,
+    *,
+    include_relationship_descriptions: bool = True,
+) -> tuple[PreparedCase, ...]:
     prepared: list[PreparedCase] = []
     for item in active_items(dataset):
         try:
@@ -99,7 +103,10 @@ def prepare_cases(dataset: DatasetLike) -> tuple[PreparedCase, ...]:
                 )
             )
             continue
-        adaptation = adapt_case(case)
+        adaptation = adapt_case(
+            case,
+            include_relationship_descriptions=include_relationship_descriptions,
+        )
         prepared.append(
             PreparedCase(
                 item=item,
@@ -158,6 +165,9 @@ class EvaluationRunner:
             "judge_prompt_version": self._settings.eval_judge_prompt_version,
             "environment": self._settings.environment,
             "executed_at": executed_at,
+            "relationship_descriptions": str(
+                self._settings.eval_include_relationship_descriptions
+            ).lower(),
         }
         run_name = self._run_name or (
             f"{executed_at_dt.strftime('%Y%m%dT%H%M%SZ')}"
@@ -208,7 +218,12 @@ class EvaluationRunner:
                 error_type=type(error).__name__,
             )
 
-        adaptation = adapt_case(case)
+        adaptation = adapt_case(
+            case,
+            include_relationship_descriptions=(
+                self._settings.eval_include_relationship_descriptions
+            ),
+        )
         if adaptation.evaluation is None:
             return CaseResult(
                 case_id=case.payload.case_id,
@@ -361,6 +376,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     configure_logging(settings.log_level)
     dataset_name = args.dataset or settings.eval_dataset_name
     max_concurrency = args.max_concurrency or settings.eval_max_concurrency
+    description_mode = args.relationship_descriptions or (
+        "include" if settings.eval_include_relationship_descriptions else "omit"
+    )
+    include_relationship_descriptions = description_mode == "include"
     if max_concurrency < 1:
         print("max-concurrency must be at least 1.", file=sys.stderr)
         return 2
@@ -376,7 +395,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         client = create_langfuse_client(settings)
         dataset = LangfuseDatasetReader(client).get_dataset(dataset_name)
-        prepared = prepare_cases(dataset)
+        prepared = prepare_cases(
+            dataset,
+            include_relationship_descriptions=include_relationship_descriptions,
+        )
         if not prepared:
             print("The dataset contains no ACTIVE item.", file=sys.stderr)
             return 2
@@ -387,6 +409,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                     dataset_version=dataset_version(dataset),
                     total_items=len(dataset.items),
                     cases=dry_run_cases(prepared),
+                    relationship_descriptions=description_mode,
                 )
             )
             return 0
@@ -425,6 +448,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             update={
                 "eval_max_concurrency": max_concurrency,
                 "eval_judge_model": judge_model,
+                "eval_include_relationship_descriptions": (include_relationship_descriptions),
             }
         )
         runner = EvaluationRunner(
@@ -477,6 +501,15 @@ def _build_parser() -> argparse.ArgumentParser:
         type=int,
         default=None,
         help="Maximum concurrent M4 executions (default: configuration).",
+    )
+    parser.add_argument(
+        "--relationship-descriptions",
+        choices=("include", "omit"),
+        default=None,
+        help=(
+            "Include legitimate relationship descriptions (B) or omit them as a "
+            "bias-control configuration (A). Defaults to configuration."
+        ),
     )
     parser.add_argument(
         "--run-name",

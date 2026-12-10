@@ -25,7 +25,7 @@ uv run architecture-guardian-eval --execute --judge \
 ```
 
 Options : `--dataset`, `--execute`, `--judge`, `--judge-model`,
-`--max-concurrency`, `--run-name`.
+`--max-concurrency`, `--run-name`, `--relationship-descriptions include|omit`.
 
 Le dry-run ne crée aucune expérience et n'appelle jamais le provider IA.
 
@@ -62,6 +62,34 @@ rendrait l’évaluation triviale.
 Les noms et descriptions d’éléments/relations sont conservés : ce sont des faits
 structurels du modèle C4. Aucun attendu n’est injecté dans le modèle.
 
+### Descriptions de relations — configurations A et B
+
+Deux configurations sont disponibles :
+
+| Mode | Commande | Effet |
+|---|---|---|
+| **B — référence** | `--relationship-descriptions include` (défaut) | Conserve les descriptions de relations. |
+| **A — contrôle de biais** | `--relationship-descriptions omit` | Vide les descriptions de relations. |
+
+Décision : **B est la configuration de référence**, car une description de
+relation peut être une information architecturale légitime (protocole,
+synchronisme, rôle métier). La configuration A reste disponible pour mesurer
+l’effet des libellés sur les scores.
+
+Conséquences documentées :
+
+- M4-001 et M4-002 contiennent des formulations comme « accède directement » ;
+  elles peuvent faciliter la détection. Ces cas doivent être interprétés avec
+  prudence en mode B.
+- M4-006 (dépendances synchrones) et M4-010 (relation non documentée) dépendent
+  directement des descriptions. En mode A, ces risques deviennent
+  partiellement ou totalement indémontrables : ils ne doivent pas être lus comme
+  des échecs purs de M4.
+- Aucune anonymisation automatique des noms d’éléments n’est appliquée. Les noms
+  du dataset (`Fournisseur Paiement Externe`, `Service Authentification`,
+  `Base de données`) sont des libellés C4 légitimes ; ils ne contiennent pas de
+  conclusion explicite du type `DirectDatabaseAccessPortal`.
+
 ### Mapping des types
 
 | Dataset | Domaine |
@@ -87,6 +115,25 @@ M4 exige un `EvaluationReport`. L’adapter produit un rapport M3 vide :
 
 M4 est donc évalué sur ses observations du modèle C4, sans résultats M3
 artificiels ni fuite des attentes.
+
+## Qualité des cas du dataset
+
+| Cas | Risque attendu | Démonstration |
+|---|---|---|
+| M4-001 | Accès direct DB | Structure directe `portal → database` ; description « accède directement » facilitante. |
+| M4-002 | Absence de couche API | Clients systèmes → container/DB sans API ; descriptions facilitantes. |
+| M4-003 | Dépendance circulaire | Cycle structurel `billing ↔ orders` ; démontré. |
+| M4-004 | Responsabilités concentrées | **Invalide** : `crm`, `billing`, `stock` non déclarés. |
+| M4-005 | Authentification non documentée | Absence d’élément/flux d’auth ; documentaire, pas une preuve d’absence réelle. |
+| M4-006 | Dépendances synchrones | Chaîne structurelle ; le caractère synchrone dépend des descriptions. |
+| M4-007 | Aucun risque | Architecture en couches ; cas négatif de référence. |
+| M4-008 | Point unique de défaillance | Deux dépendances vers `auth` unique ; démontré. |
+| M4-009 | Fournisseur externe unique | Dépendance unique vers un système externe ; criticité surtout portée par la description. |
+| M4-010 | Relation non documentée | Description vide ; le contraste avec les autres relations est nécessaire. |
+
+Les cas M4-005, M4-006 et M4-009 doivent être lus avec prudence : risque
+**plausible** ou **insuffisamment démontré**, pas nécessairement vérité absolue.
+M4-004 reste invalide et n’est jamais exécuté.
 
 ## Métriques
 
@@ -136,6 +183,7 @@ Le juge est **désactivé par défaut**. Il nécessite `--judge` et
 ```dotenv
 GUARDIAN_EVAL_DATASET_NAME=architecture-guardian-evaluation-v1
 GUARDIAN_EVAL_MAX_CONCURRENCY=1
+GUARDIAN_EVAL_INCLUDE_RELATIONSHIP_DESCRIPTIONS=true
 GUARDIAN_EVAL_JUDGE_MODEL=
 GUARDIAN_EVAL_JUDGE_PROMPT_VERSION=judge-v1
 GUARDIAN_EVAL_JUDGE_MAX_OUTPUT_TOKENS=1024
@@ -144,9 +192,15 @@ GUARDIAN_EVAL_JUDGE_MAX_OUTPUT_TOKENS=1024
 ## Limites connues
 
 - Le cas `M4-004` référence `crm`, `billing` et `stock` sans les déclarer. Le
-  dry-run le signale `DATASET_INVALID` ; le dataset n’est pas modifié.
+  dry-run le signale `DATASET_INVALID` ; aucun appel IA n’est effectué, il est
+  exclu des dénominateurs de qualité et reste visible dans le rapport. Le
+  dataset n’est pas modifié.
 - Les modèles synthétiques sont volontairement minimaux (pas de descriptions,
   technologies ou propriétés). M4 peut manquer de contexte.
+- En mode A, M4-006 et M4-010 deviennent indémontrables ; en mode B, M4-001 et
+  M4-002 sont facilités par les descriptions. Aucune conclusion ne doit être
+  tirée d’un seul mode.
 - La comparaison de runs se fait dans l’UI Langfuse, sur le même dataset, via
   des `run_name` différents.
+- Aucune anonymisation automatique des noms d’éléments n’est appliquée.
 - Aucun run réel n’est lancé sans `--execute`.

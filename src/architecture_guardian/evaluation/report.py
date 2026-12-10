@@ -24,6 +24,7 @@ def render_dry_run(
     dataset_version: str,
     total_items: int,
     cases: Sequence[DryRunCase],
+    relationship_descriptions: str = "include",
 ) -> str:
     valid = sum(1 for case in cases if case.status == "VALID")
     invalid = len(cases) - valid
@@ -33,6 +34,7 @@ def render_dry_run(
         f"Total items: {total_items}",
         f"Valid cases: {valid}",
         f"Invalid cases: {invalid}",
+        f"Relationship descriptions: {relationship_descriptions}",
         "",
     ]
     for case in cases:
