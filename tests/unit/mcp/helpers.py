@@ -11,6 +11,7 @@ from architecture_guardian.application.dto import (
     LoadedArchitecture,
     WorkspaceSource,
 )
+from architecture_guardian.application.ports import Observability
 from architecture_guardian.application.use_cases import (
     AnalyzeArchitecture,
     EvaluateArchitecture,
@@ -263,6 +264,7 @@ def create_handlers(
     evaluate_error: Exception | None = None,
     analyze_result: ArchitectureAnalysisReport | None = None,
     analyze_error: Exception | None = None,
+    observability: Observability | None = None,
 ) -> tuple[
     ArchitectureGuardianMCPHandlers,
     FakeLoadArchitecture,
@@ -285,6 +287,7 @@ def create_handlers(
         load_architecture=load,
         evaluate_architecture=evaluate,
         analyze_architecture=analyze,
+        observability=observability,
     )
     return handlers, load, evaluate, analyze
 
