@@ -8,6 +8,7 @@ from mcp.server import MCPServer
 from mcp.types import ToolAnnotations
 
 from architecture_guardian.application.dto import ApplicationInfo
+from architecture_guardian.application.ports import Observability
 from architecture_guardian.application.use_cases import (
     AnalyzeArchitecture,
     EvaluateArchitecture,
@@ -39,12 +40,14 @@ def create_mcp_server(
     load_architecture: LoadArchitecture,
     evaluate_architecture: EvaluateArchitecture,
     analyze_architecture: AnalyzeArchitecture,
+    observability: Observability | None = None,
 ) -> MCPServer[Any]:
     """Create the MCP server with thin handlers injected by the composition root."""
     handlers = ArchitectureGuardianMCPHandlers(
         load_architecture=load_architecture,
         evaluate_architecture=evaluate_architecture,
         analyze_architecture=analyze_architecture,
+        observability=observability,
     )
     server: MCPServer[Any] = MCPServer(
         name=application_info.name,

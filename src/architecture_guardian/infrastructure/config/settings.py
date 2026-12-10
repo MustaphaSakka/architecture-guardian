@@ -84,6 +84,25 @@ class Settings(BaseSettings):
         validation_alias=AliasChoices("OPENCODE_API_KEY", "GUARDIAN_OPENCODE_API_KEY"),
     )
 
+    langfuse_enabled: bool = False
+    langfuse_public_key: SecretStr | None = Field(
+        default=None,
+        validation_alias=AliasChoices("LANGFUSE_PUBLIC_KEY", "GUARDIAN_LANGFUSE_PUBLIC_KEY"),
+    )
+    langfuse_secret_key: SecretStr | None = Field(
+        default=None,
+        validation_alias=AliasChoices("LANGFUSE_SECRET_KEY", "GUARDIAN_LANGFUSE_SECRET_KEY"),
+    )
+    langfuse_base_url: str = Field(
+        default="https://cloud.langfuse.com",
+        min_length=1,
+        validation_alias=AliasChoices(
+            "LANGFUSE_BASE_URL",
+            "LANGFUSE_HOST",
+            "GUARDIAN_LANGFUSE_BASE_URL",
+        ),
+    )
+
     @field_validator("app_name", "host", mode="before")
     @classmethod
     def _strip_required_text(cls, value: Any) -> Any:
@@ -112,7 +131,13 @@ class Settings(BaseSettings):
             return value.strip().lower()
         return value
 
-    @field_validator("ai_model", "ai_base_url", "ai_prompt_version", mode="before")
+    @field_validator(
+        "ai_model",
+        "ai_base_url",
+        "ai_prompt_version",
+        "langfuse_base_url",
+        mode="before",
+    )
     @classmethod
     def _strip_ai_text(cls, value: Any) -> Any:
         if isinstance(value, str):
@@ -126,4 +151,13 @@ class Settings(BaseSettings):
         parsed = urlparse(normalized)
         if parsed.scheme not in {"http", "https"} or not parsed.netloc:
             raise ValueError("ai_base_url must be an absolute HTTP(S) URL")
+        return normalized
+
+    @field_validator("langfuse_base_url")
+    @classmethod
+    def _validate_langfuse_base_url(cls, value: str) -> str:
+        normalized = value.rstrip("/")
+        parsed = urlparse(normalized)
+        if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+            raise ValueError("langfuse_base_url must be an absolute HTTP(S) URL")
         return normalized

@@ -45,6 +45,14 @@ _GUARDIAN_ENV_VARS = (
     "GUARDIAN_AI_MAX_PROPERTIES_PER_ELEMENT",
     "OPENCODE_API_KEY",
     "GUARDIAN_OPENCODE_API_KEY",
+    "GUARDIAN_LANGFUSE_ENABLED",
+    "LANGFUSE_PUBLIC_KEY",
+    "LANGFUSE_SECRET_KEY",
+    "LANGFUSE_BASE_URL",
+    "LANGFUSE_HOST",
+    "GUARDIAN_LANGFUSE_PUBLIC_KEY",
+    "GUARDIAN_LANGFUSE_SECRET_KEY",
+    "GUARDIAN_LANGFUSE_BASE_URL",
 )
 
 
@@ -93,6 +101,10 @@ def test_settings_defaults(
     assert settings.ai_max_property_value_chars == 500
     assert settings.ai_max_properties_per_element == 50
     assert settings.opencode_api_key is None
+    assert settings.langfuse_enabled is False
+    assert settings.langfuse_public_key is None
+    assert settings.langfuse_secret_key is None
+    assert settings.langfuse_base_url == "https://cloud.langfuse.com"
 
 
 def test_environment_variables_override_defaults(
@@ -242,3 +254,79 @@ def test_invalid_ai_base_url_is_rejected() -> None:
 def test_blank_ai_model_is_rejected() -> None:
     with pytest.raises(ValidationError, match="ai_model"):
         Settings.model_validate({"ai_model": "   "})
+
+
+def test_langfuse_settings_are_disabled_by_default(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    _clear_guardian_environment(monkeypatch)
+
+    settings = Settings()
+
+    assert settings.langfuse_enabled is False
+    assert settings.langfuse_public_key is None
+    assert settings.langfuse_secret_key is None
+    assert settings.langfuse_base_url == "https://cloud.langfuse.com"
+
+
+def test_langfuse_settings_are_read_from_unprefixed_environment(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    _clear_guardian_environment(monkeypatch)
+    monkeypatch.setenv("GUARDIAN_LANGFUSE_ENABLED", "true")
+    monkeypatch.setenv("LANGFUSE_PUBLIC_KEY", "pk-lf-test")
+    monkeypatch.setenv("LANGFUSE_SECRET_KEY", "sk-lf-test")
+    monkeypatch.setenv("LANGFUSE_BASE_URL", "https://cloud.langfuse.com/")
+
+    settings = Settings()
+
+    assert settings.langfuse_enabled is True
+    assert settings.langfuse_public_key is not None
+    assert settings.langfuse_public_key.get_secret_value() == "pk-lf-test"
+    assert settings.langfuse_secret_key is not None
+    assert settings.langfuse_secret_key.get_secret_value() == "sk-lf-test"
+    assert settings.langfuse_base_url == "https://cloud.langfuse.com"
+    assert "sk-lf-test" not in repr(settings)
+
+
+def test_langfuse_prefixed_aliases_are_supported(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    _clear_guardian_environment(monkeypatch)
+    monkeypatch.setenv("GUARDIAN_LANGFUSE_PUBLIC_KEY", "pk-lf-prefixed")
+    monkeypatch.setenv("GUARDIAN_LANGFUSE_SECRET_KEY", "sk-lf-prefixed")
+    monkeypatch.setenv("GUARDIAN_LANGFUSE_BASE_URL", "https://langfuse.example.test")
+
+    settings = Settings()
+
+    assert settings.langfuse_public_key is not None
+    assert settings.langfuse_public_key.get_secret_value() == "pk-lf-prefixed"
+    assert settings.langfuse_secret_key is not None
+    assert settings.langfuse_secret_key.get_secret_value() == "sk-lf-prefixed"
+    assert settings.langfuse_base_url == "https://langfuse.example.test"
+
+
+def test_langfuse_host_alias_is_supported(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    _clear_guardian_environment(monkeypatch)
+    monkeypatch.setenv("LANGFUSE_HOST", "https://langfuse.example.test/")
+
+    settings = Settings()
+
+    assert settings.langfuse_base_url == "https://langfuse.example.test"
+
+
+def test_invalid_langfuse_base_url_is_rejected() -> None:
+    with pytest.raises(ValidationError, match="langfuse_base_url"):
+        Settings.model_validate({"langfuse_base_url": "cloud.langfuse.com"})
+    with pytest.raises(ValidationError, match="langfuse_base_url"):
+        Settings.model_validate({"langfuse_base_url": "https://"})

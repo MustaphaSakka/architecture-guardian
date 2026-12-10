@@ -9,6 +9,8 @@ from mcp.server.mcpserver.exceptions import ToolError
 
 from architecture_guardian.application.dto import WorkspaceSource
 from architecture_guardian.application.exceptions import ArchitectureLoadError, RuleCatalogError
+from architecture_guardian.application.ports import Observability
+from architecture_guardian.application.services import NullObservability
 from architecture_guardian.application.use_cases import (
     AnalyzeArchitecture,
     EvaluateArchitecture,
@@ -32,10 +34,12 @@ class ArchitectureGuardianMCPHandlers:
         load_architecture: LoadArchitecture,
         evaluate_architecture: EvaluateArchitecture,
         analyze_architecture: AnalyzeArchitecture,
+        observability: Observability | None = None,
     ) -> None:
         self._load_architecture = load_architecture
         self._evaluate_architecture = evaluate_architecture
         self._analyze_architecture = analyze_architecture
+        self._observability = observability if observability is not None else NullObservability()
 
     async def load_architecture(self, workspace_path: WorkspacePath) -> LoadArchitectureOutput:
         """Load, validate and summarize a Structurizr workspace."""

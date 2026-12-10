@@ -19,9 +19,11 @@ _FORBIDDEN_IMPORTS: dict[str, set[str]] = {
         "fastapi",
         "httpx",
         "httpx2",
+        "langfuse",
         "mcp",
         "mcp_types",
         "openai",
+        "opentelemetry",
         "pydantic",
         "pydantic_settings",
         "starlette",
@@ -36,9 +38,11 @@ _FORBIDDEN_IMPORTS: dict[str, set[str]] = {
         "fastapi",
         "httpx",
         "httpx2",
+        "langfuse",
         "mcp",
         "mcp_types",
         "openai",
+        "opentelemetry",
         "yaml",
     },
     "infrastructure": {
@@ -46,8 +50,10 @@ _FORBIDDEN_IMPORTS: dict[str, set[str]] = {
         "architecture_guardian.bootstrap",
     },
     "interfaces": {
-        "architecture_guardian.infrastructure",
         "architecture_guardian.bootstrap",
+        "architecture_guardian.infrastructure",
+        "langfuse",
+        "opentelemetry",
     },
 }
 

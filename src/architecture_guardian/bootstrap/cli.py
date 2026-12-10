@@ -7,6 +7,7 @@ from collections.abc import Sequence
 from architecture_guardian.application.dto import ApplicationInfo
 from architecture_guardian.bootstrap.ai import create_analyze_architecture
 from architecture_guardian.bootstrap.architecture import create_load_architecture
+from architecture_guardian.bootstrap.observability import create_observability
 from architecture_guardian.bootstrap.reporting import create_report_service
 from architecture_guardian.bootstrap.rules import create_evaluate_architecture
 from architecture_guardian.infrastructure.config import Settings
@@ -29,6 +30,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         evaluate_architecture=create_evaluate_architecture(settings),
         analyze_architecture=create_analyze_architecture(settings),
         report_service=create_report_service(application_info),
+        observability=create_observability(settings),
     )
     return run_cli(services, argv, version=application_info.version)
 

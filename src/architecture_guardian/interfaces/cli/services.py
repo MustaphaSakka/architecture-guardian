@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
+from architecture_guardian.application.ports import Observability
 from architecture_guardian.application.reporting import ReportService
+from architecture_guardian.application.services import NullObservability
 from architecture_guardian.application.use_cases import (
     AnalyzeArchitecture,
     EvaluateArchitecture,
@@ -20,3 +22,4 @@ class CLIServices:
     evaluate_architecture: EvaluateArchitecture
     analyze_architecture: AnalyzeArchitecture
     report_service: ReportService
+    observability: Observability = field(default_factory=NullObservability)

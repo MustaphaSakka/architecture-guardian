@@ -9,6 +9,7 @@ from fastapi import FastAPI
 from architecture_guardian.application.dto import ApplicationInfo
 from architecture_guardian.bootstrap.ai import create_analyze_architecture
 from architecture_guardian.bootstrap.architecture import create_load_architecture
+from architecture_guardian.bootstrap.observability import create_observability
 from architecture_guardian.bootstrap.reporting import create_report_service
 from architecture_guardian.bootstrap.rules import create_evaluate_architecture
 from architecture_guardian.infrastructure.config import Settings
@@ -35,11 +36,13 @@ def create_application(settings: Settings | None = None) -> FastAPI:
         application_info.version,
         application_info.environment,
     )
+    observability = create_observability(resolved_settings)
     services = RestServices(
         load_architecture=create_load_architecture(resolved_settings),
         evaluate_architecture=create_evaluate_architecture(resolved_settings),
         analyze_architecture=create_analyze_architecture(resolved_settings),
         report_service=create_report_service(application_info),
+        observability=observability,
     )
     app = create_rest_app(
         application_info,

@@ -1,0 +1,112 @@
+"""Shared fakes for observability unit tests."""
+
+from __future__ import annotations
+
+from collections.abc import Iterator, Mapping
+from contextlib import contextmanager
+
+
+class FakeObservation:
+    def __init__(self) -> None:
+        self.updates: list[dict[str, object]] = []
+
+    def update(self, **kwargs: object) -> None:
+        self.updates.append(dict(kwargs))
+
+
+class FakeManager:
+    def __init__(self, observation: FakeObservation, *, fail_exit: bool = False) -> None:
+        self.observation = observation
+        self.fail_exit = fail_exit
+        self.entered = 0
+        self.exited: list[tuple[object, object, object]] = []
+
+    def __enter__(self) -> FakeObservation:
+        self.entered += 1
+        return self.observation
+
+    def __exit__(self, exc_type: object, exc: object, traceback: object) -> None:
+        self.exited.append((exc_type, exc, traceback))
+        if self.fail_exit:
+            raise RuntimeError("exit failed")
+
+
+class FakeClient:
+    def __init__(
+        self,
+        *,
+        fail_start: bool = False,
+        fail_update: bool = False,
+        fail_exit: bool = False,
+        trace_id: str | None = "trace-1",
+        fail_trace_id: bool = False,
+        fail_flush: bool = False,
+        fail_shutdown: bool = False,
+    ) -> None:
+        self.fail_start = fail_start
+        self.fail_update = fail_update
+        self.fail_exit = fail_exit
+        self.trace_id = trace_id
+        self.fail_trace_id = fail_trace_id
+        self.fail_flush = fail_flush
+        self.fail_shutdown = fail_shutdown
+        self.start_calls: list[dict[str, object]] = []
+        self.flush_calls = 0
+        self.shutdown_calls = 0
+        self.managers: list[FakeManager] = []
+
+    def start_as_current_observation(self, **kwargs: object) -> FakeManager:
+        self.start_calls.append(dict(kwargs))
+        if self.fail_start:
+            raise RuntimeError("start failed")
+        manager = FakeManager(FakeObservation(), fail_exit=self.fail_exit)
+        if self.fail_update:
+            manager.observation.update = _raise_update  # type: ignore[method-assign]
+        self.managers.append(manager)
+        return manager
+
+    def get_current_trace_id(self) -> str | None:
+        if self.fail_trace_id:
+            raise RuntimeError("trace id failed")
+        return self.trace_id
+
+    def flush(self) -> None:
+        self.flush_calls += 1
+        if self.fail_flush:
+            raise RuntimeError("flush failed")
+
+    def shutdown(self) -> None:
+        self.shutdown_calls += 1
+        if self.fail_shutdown:
+            raise RuntimeError("shutdown failed")
+
+
+def _raise_update(**kwargs: object) -> None:
+    raise RuntimeError("update failed")
+
+
+class FakeAttributesFactory:
+    def __init__(self, *, fail_enter: bool = False, fail_exit: bool = False) -> None:
+        self.fail_enter = fail_enter
+        self.fail_exit = fail_exit
+        self.calls: list[dict[str, object]] = []
+        self.exited = 0
+
+    @contextmanager
+    def __call__(
+        self,
+        **kwargs: object,
+    ) -> Iterator[None]:
+        self.calls.append(dict(kwargs))
+        if self.fail_enter:
+            raise RuntimeError("attributes failed")
+        try:
+            yield
+        finally:
+            self.exited += 1
+            if self.fail_exit:
+                raise RuntimeError("attributes exit failed")
+
+
+def metadata_keys(metadata: Mapping[str, object] | None) -> set[str]:
+    return set(metadata or {})

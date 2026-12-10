@@ -10,6 +10,7 @@ from mcp.server import MCPServer
 from architecture_guardian.application.dto import ApplicationInfo
 from architecture_guardian.bootstrap.ai import create_analyze_architecture
 from architecture_guardian.bootstrap.architecture import create_load_architecture
+from architecture_guardian.bootstrap.observability import create_observability
 from architecture_guardian.bootstrap.rules import create_evaluate_architecture
 from architecture_guardian.infrastructure.config import Settings
 from architecture_guardian.infrastructure.logging import configure_logging
@@ -39,6 +40,7 @@ def create_mcp_server(settings: Settings | None = None) -> MCPServer[Any]:
         load_architecture=create_load_architecture(resolved_settings),
         evaluate_architecture=create_evaluate_architecture(resolved_settings),
         analyze_architecture=create_analyze_architecture(resolved_settings),
+        observability=create_observability(resolved_settings),
     )
 
 
