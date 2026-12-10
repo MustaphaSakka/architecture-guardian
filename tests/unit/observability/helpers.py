@@ -205,7 +205,7 @@ class RecordingObservability:
         yield
 
     def current_trace_id(self) -> str | None:
-        return "trace-test"
+        return "trace-test" if self._stack else None
 
     def flush(self) -> None:
         return None

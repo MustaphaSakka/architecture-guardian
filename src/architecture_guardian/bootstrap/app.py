@@ -43,7 +43,10 @@ def create_application(settings: Settings | None = None) -> FastAPI:
             resolved_settings,
             observability,
         ),
-        analyze_architecture=create_analyze_architecture(resolved_settings),
+        analyze_architecture=create_analyze_architecture(
+            resolved_settings,
+            observability,
+        ),
         report_service=create_report_service(application_info),
         observability=observability,
     )

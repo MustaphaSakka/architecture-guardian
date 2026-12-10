@@ -29,7 +29,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     services = CLIServices(
         load_architecture=create_load_architecture(settings),
         evaluate_architecture=create_evaluate_architecture(settings, observability),
-        analyze_architecture=create_analyze_architecture(settings),
+        analyze_architecture=create_analyze_architecture(settings, observability),
         report_service=create_report_service(application_info),
         observability=observability,
     )

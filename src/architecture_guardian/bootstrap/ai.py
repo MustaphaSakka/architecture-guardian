@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from architecture_guardian.application.ports import ArchitectureAnalysisProvider
+from architecture_guardian.application.ports import ArchitectureAnalysisProvider, Observability
 from architecture_guardian.application.services import (
     AnalysisContextBuilder,
     AnalysisContextLimits,
@@ -38,7 +38,10 @@ def create_analysis_provider(settings: Settings) -> ArchitectureAnalysisProvider
     )
 
 
-def create_analyze_architecture(settings: Settings) -> AnalyzeArchitecture:
+def create_analyze_architecture(
+    settings: Settings,
+    observability: Observability | None = None,
+) -> AnalyzeArchitecture:
     """Build the qualitative analysis use case with its configured collaborators."""
     return AnalyzeArchitecture(
         provider=create_analysis_provider(settings),
@@ -54,4 +57,5 @@ def create_analyze_architecture(settings: Settings) -> AnalyzeArchitecture:
         ),
         grounding_validator=AnalysisGroundingValidator(),
         enabled=settings.ai_enabled and settings.ai_provider != "disabled",
+        observability=observability,
     )

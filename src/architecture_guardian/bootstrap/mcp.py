@@ -43,7 +43,10 @@ def create_mcp_server(settings: Settings | None = None) -> MCPServer[Any]:
             resolved_settings,
             observability,
         ),
-        analyze_architecture=create_analyze_architecture(resolved_settings),
+        analyze_architecture=create_analyze_architecture(
+            resolved_settings,
+            observability,
+        ),
         observability=observability,
     )
 
