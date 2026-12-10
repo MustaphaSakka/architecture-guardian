@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from architecture_guardian.application.ports import Observability
 from architecture_guardian.application.services import QualityGateEvaluator
 from architecture_guardian.application.use_cases import EvaluateArchitecture
 from architecture_guardian.bootstrap.architecture import create_architecture_loader
@@ -21,11 +22,15 @@ def create_rule_catalog_loader(settings: Settings) -> YamlRuleCatalogLoader:
     )
 
 
-def create_evaluate_architecture(settings: Settings) -> EvaluateArchitecture:
+def create_evaluate_architecture(
+    settings: Settings,
+    observability: Observability | None = None,
+) -> EvaluateArchitecture:
     """Build the architecture evaluation use case."""
     return EvaluateArchitecture(
         architecture_loader=create_architecture_loader(settings),
         rule_catalog_loader=create_rule_catalog_loader(settings),
         rule_engine=RuleEngine(),
         quality_gate_evaluator=QualityGateEvaluator(),
+        observability=observability,
     )

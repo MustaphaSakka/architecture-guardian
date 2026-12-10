@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager
+from dataclasses import dataclass, field
+
+from architecture_guardian.application.ports import ObservationLevel
 
 
 class FakeObservation:
@@ -110,3 +113,113 @@ class FakeAttributesFactory:
 
 def metadata_keys(metadata: Mapping[str, object] | None) -> set[str]:
     return set(metadata or {})
+
+
+@dataclass
+class RecordedObservation:
+    name: str
+    kind: str
+    input: object | None
+    metadata: Mapping[str, object] | None
+    parent: str | None
+    updates: list[dict[str, object]] = field(default_factory=list)
+    errors: list[tuple[str, str | None]] = field(default_factory=list)
+
+    def update(
+        self,
+        *,
+        output: object | None = None,
+        metadata: Mapping[str, object] | None = None,
+        model: str | None = None,
+        usage_details: Mapping[str, int] | None = None,
+        level: ObservationLevel | None = None,
+        status_message: str | None = None,
+    ) -> None:
+        payload: dict[str, object] = {}
+        if output is not None:
+            payload["output"] = output
+        if metadata is not None:
+            payload["metadata"] = dict(metadata)
+        if model is not None:
+            payload["model"] = model
+        if usage_details is not None:
+            payload["usage_details"] = dict(usage_details)
+        if level is not None:
+            payload["level"] = level
+        if status_message is not None:
+            payload["status_message"] = status_message
+        self.updates.append(payload)
+
+    def record_error(self, code: str, *, error_type: str | None = None) -> None:
+        self.errors.append((code, error_type))
+
+
+class RecordingObservability:
+    """In-memory observability that records nested observations."""
+
+    def __init__(self) -> None:
+        self.observations: list[RecordedObservation] = []
+        self.attribute_calls: list[dict[str, object]] = []
+        self._stack: list[RecordedObservation] = []
+
+    @contextmanager
+    def observation(
+        self,
+        name: str,
+        *,
+        kind: str = "span",
+        input: object | None = None,
+        metadata: Mapping[str, object] | None = None,
+        model: str | None = None,
+        version: str | None = None,
+    ) -> Iterator[RecordedObservation]:
+        recorded = RecordedObservation(
+            name=name,
+            kind=kind,
+            input=input,
+            metadata=dict(metadata) if metadata is not None else None,
+            parent=self._stack[-1].name if self._stack else None,
+        )
+        self.observations.append(recorded)
+        self._stack.append(recorded)
+        try:
+            yield recorded
+        finally:
+            self._stack.pop()
+
+    @contextmanager
+    def attributes(
+        self,
+        *,
+        trace_name: str | None = None,
+        metadata: Mapping[str, object] | None = None,
+        tags: Sequence[str] = (),
+    ) -> Iterator[None]:
+        self.attribute_calls.append(
+            {
+                "trace_name": trace_name,
+                "metadata": dict(metadata) if metadata is not None else None,
+                "tags": list(tags),
+            }
+        )
+        yield
+
+    def current_trace_id(self) -> str | None:
+        return "trace-test"
+
+    def flush(self) -> None:
+        return None
+
+    def shutdown(self) -> None:
+        return None
+
+
+def metadata_of(observation: RecordedObservation) -> dict[str, object]:
+    metadata: dict[str, object] = {}
+    if observation.metadata is not None:
+        metadata.update(observation.metadata)
+    for update in observation.updates:
+        update_metadata = update.get("metadata")
+        if isinstance(update_metadata, Mapping):
+            metadata.update(update_metadata)
+    return metadata

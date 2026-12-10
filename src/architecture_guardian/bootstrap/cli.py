@@ -25,12 +25,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         version=settings.app_version,
         environment=settings.environment,
     )
+    observability = create_observability(settings)
     services = CLIServices(
         load_architecture=create_load_architecture(settings),
-        evaluate_architecture=create_evaluate_architecture(settings),
+        evaluate_architecture=create_evaluate_architecture(settings, observability),
         analyze_architecture=create_analyze_architecture(settings),
         report_service=create_report_service(application_info),
-        observability=create_observability(settings),
+        observability=observability,
     )
     return run_cli(services, argv, version=application_info.version)
 

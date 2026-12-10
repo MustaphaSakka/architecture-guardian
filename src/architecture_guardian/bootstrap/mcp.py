@@ -35,12 +35,16 @@ def create_mcp_server(settings: Settings | None = None) -> MCPServer[Any]:
         application_info.version,
         application_info.environment,
     )
+    observability = create_observability(resolved_settings)
     return build_mcp_server(
         application_info=application_info,
         load_architecture=create_load_architecture(resolved_settings),
-        evaluate_architecture=create_evaluate_architecture(resolved_settings),
+        evaluate_architecture=create_evaluate_architecture(
+            resolved_settings,
+            observability,
+        ),
         analyze_architecture=create_analyze_architecture(resolved_settings),
-        observability=create_observability(resolved_settings),
+        observability=observability,
     )
 
 

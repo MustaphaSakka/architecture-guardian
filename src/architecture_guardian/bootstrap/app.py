@@ -39,7 +39,10 @@ def create_application(settings: Settings | None = None) -> FastAPI:
     observability = create_observability(resolved_settings)
     services = RestServices(
         load_architecture=create_load_architecture(resolved_settings),
-        evaluate_architecture=create_evaluate_architecture(resolved_settings),
+        evaluate_architecture=create_evaluate_architecture(
+            resolved_settings,
+            observability,
+        ),
         analyze_architecture=create_analyze_architecture(resolved_settings),
         report_service=create_report_service(application_info),
         observability=observability,
