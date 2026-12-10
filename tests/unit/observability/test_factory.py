@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+import logging
+
+import pytest
+
 from architecture_guardian.application.services import NullObservability
 from architecture_guardian.bootstrap.observability import create_observability
 from architecture_guardian.infrastructure.config import Settings
@@ -77,3 +81,21 @@ def test_client_initialization_failure_returns_null_observability() -> None:
     )
 
     assert isinstance(result, NullObservability)
+
+
+def test_missing_credentials_warning_does_not_leak_values(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    with caplog.at_level(logging.WARNING):
+        result = create_observability(
+            _settings(
+                langfuse_enabled=True,
+                langfuse_public_key="pk-lf-super-secret",
+                langfuse_secret_key=None,
+            ),
+            client_factory=lambda settings: FakeClient(),
+        )
+
+    assert isinstance(result, NullObservability)
+    assert "Langfuse tracing disabled" in caplog.text
+    assert "pk-lf-super-secret" not in caplog.text

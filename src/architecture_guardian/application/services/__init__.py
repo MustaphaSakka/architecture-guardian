@@ -11,6 +11,9 @@ from architecture_guardian.application.services.null_observability import (
     NullObservability,
     NullObservation,
 )
+from architecture_guardian.application.services.observability_lifecycle import (
+    shutdown_observability,
+)
 from architecture_guardian.application.services.quality_gate import QualityGateEvaluator
 
 __all__ = [
@@ -20,4 +23,5 @@ __all__ = [
     "NullObservability",
     "NullObservation",
     "QualityGateEvaluator",
+    "shutdown_observability",
 ]

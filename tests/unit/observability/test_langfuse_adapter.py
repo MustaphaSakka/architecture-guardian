@@ -154,6 +154,19 @@ def test_flush_and_shutdown_are_isolated() -> None:
     assert client.shutdown_calls == 1
 
 
+def test_flush_and_shutdown_are_idempotent() -> None:
+    client = FakeClient()
+    observability = LangfuseObservability(client)
+
+    observability.flush()
+    observability.shutdown()
+    observability.shutdown()
+    observability.flush()
+
+    assert client.flush_calls == 1
+    assert client.shutdown_calls == 1
+
+
 def test_unsupported_metadata_values_are_dropped() -> None:
     client = FakeClient()
     observability = LangfuseObservability(client)

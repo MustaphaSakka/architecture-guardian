@@ -2,9 +2,13 @@
 
 from __future__ import annotations
 
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 
 from architecture_guardian.application.dto import ApplicationInfo
+from architecture_guardian.application.services import shutdown_observability
 from architecture_guardian.interfaces.rest.dependencies import RestServices
 from architecture_guardian.interfaces.rest.errors import register_exception_handlers
 from architecture_guardian.interfaces.rest.middleware import BodySizeLimitMiddleware
@@ -26,10 +30,18 @@ def create_rest_app(
     max_request_body_bytes: int = 16_384,
 ) -> FastAPI:
     """Create the REST application with its dependencies already assembled."""
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        yield
+        if services is not None:
+            shutdown_observability(services.observability)
+
     app = FastAPI(
         title=application_info.name,
         version=application_info.version,
         description=_DESCRIPTION,
+        lifespan=lifespan,
     )
     app.state.application_info = application_info
     if services is not None:

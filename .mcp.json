@@ -14,7 +14,11 @@
       ],
       "env": {
         "GUARDIAN_WORKSPACE_ROOT": "${CLAUDE_PROJECT_DIR:-.}/architecture",
-        "GUARDIAN_AI_ENABLED": "true"
+        "GUARDIAN_AI_ENABLED": "true",
+        "GUARDIAN_LANGFUSE_ENABLED": "${GUARDIAN_LANGFUSE_ENABLED:-}",
+        "LANGFUSE_PUBLIC_KEY": "${LANGFUSE_PUBLIC_KEY:-}",
+        "LANGFUSE_SECRET_KEY": "${LANGFUSE_SECRET_KEY:-}",
+        "LANGFUSE_BASE_URL": "${LANGFUSE_BASE_URL:-https://cloud.langfuse.com}"
       },
       "timeout": 600000
     }

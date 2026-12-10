@@ -227,6 +227,7 @@ class LangfuseObservability:
         self._attributes_factory = (
             attributes_factory if attributes_factory is not None else (propagate_attributes)
         )
+        self._closed = False
 
     @contextmanager
     def attributes(
@@ -304,12 +305,17 @@ class LangfuseObservability:
         return trace_id if isinstance(trace_id, str) else None
 
     def flush(self) -> None:
+        if self._closed:
+            return
         try:
             self._client.flush()
         except Exception as error:
             logger.warning("Langfuse flush failed (%s).", type(error).__name__)
 
     def shutdown(self) -> None:
+        if self._closed:
+            return
+        self._closed = True
         try:
             self._client.shutdown()
         except Exception as error:

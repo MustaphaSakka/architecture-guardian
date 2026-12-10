@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 
 from architecture_guardian.application.dto import ApplicationInfo
+from architecture_guardian.application.services import shutdown_observability
 from architecture_guardian.bootstrap.ai import create_analyze_architecture
 from architecture_guardian.bootstrap.architecture import create_load_architecture
 from architecture_guardian.bootstrap.observability import create_observability
@@ -26,14 +27,17 @@ def main(argv: Sequence[str] | None = None) -> int:
         environment=settings.environment,
     )
     observability = create_observability(settings)
-    services = CLIServices(
-        load_architecture=create_load_architecture(settings),
-        evaluate_architecture=create_evaluate_architecture(settings, observability),
-        analyze_architecture=create_analyze_architecture(settings, observability),
-        report_service=create_report_service(application_info),
-        observability=observability,
-    )
-    return run_cli(services, argv, version=application_info.version)
+    try:
+        services = CLIServices(
+            load_architecture=create_load_architecture(settings),
+            evaluate_architecture=create_evaluate_architecture(settings, observability),
+            analyze_architecture=create_analyze_architecture(settings, observability),
+            report_service=create_report_service(application_info),
+            observability=observability,
+        )
+        return run_cli(services, argv, version=application_info.version)
+    finally:
+        shutdown_observability(observability)
 
 
 if __name__ == "__main__":

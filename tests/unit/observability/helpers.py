@@ -7,6 +7,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 
 from architecture_guardian.application.ports import ObservationLevel
+from architecture_guardian.application.services import NullObservability
 
 
 class FakeObservation:
@@ -212,6 +213,29 @@ class RecordingObservability:
 
     def shutdown(self) -> None:
         return None
+
+
+class RecordingLifecycleObservability(NullObservability):
+    """No-op observability that records lifecycle calls and can fail them."""
+
+    def __init__(self, *, fail_flush: bool = False, fail_shutdown: bool = False) -> None:
+        self.fail_flush = fail_flush
+        self.fail_shutdown = fail_shutdown
+        self.flush_calls = 0
+        self.shutdown_calls = 0
+        self.calls: list[str] = []
+
+    def flush(self) -> None:
+        self.flush_calls += 1
+        self.calls.append("flush")
+        if self.fail_flush:
+            raise RuntimeError("flush failed")
+
+    def shutdown(self) -> None:
+        self.shutdown_calls += 1
+        self.calls.append("shutdown")
+        if self.fail_shutdown:
+            raise RuntimeError("shutdown failed")
 
 
 def metadata_of(observation: RecordedObservation) -> dict[str, object]:

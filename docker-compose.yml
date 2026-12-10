@@ -19,6 +19,12 @@ services:
       GUARDIAN_AI_ENABLED: "true"
       GUARDIAN_AI_PROVIDER: opencode_go
       OPENCODE_API_KEY: ${OPENCODE_API_KEY}
+      # Langfuse is optional. Keys are read from the host environment and are
+      # never committed or baked into the image.
+      GUARDIAN_LANGFUSE_ENABLED: ${GUARDIAN_LANGFUSE_ENABLED:-false}
+      LANGFUSE_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY:-}
+      LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY:-}
+      LANGFUSE_BASE_URL: ${LANGFUSE_BASE_URL:-https://cloud.langfuse.com}
     volumes:
       - ./architecture:/app/architecture:ro
       - ./rules:/app/rules:ro
