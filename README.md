@@ -233,6 +233,7 @@ Versions vérifiées sur PyPI et la documentation officielle le **29/11/2026**. 
 | [docs/reporting.md](docs/reporting.md) | Contrat JSON, rendu Markdown, séparation M3/M4 |
 | [docs/frontend.md](docs/frontend.md) | Interface web M7, routes, état, reporting, tests et Docker |
 | [docs/evaluation.md](docs/evaluation.md) | Évaluation automatisée de M4 avec Langfuse Datasets |
+| [docs/ci.md](docs/ci.md) | Pipeline GitLab CI/CD, contrôles déterministes et prérequis |
 | [docs/roadmap.md](docs/roadmap.md) | Roadmap M0 à M9 et évolutions hors MVP |
 | [docs/decisions/](docs/decisions/) | Architecture Decision Records, dont [ADR-013 — interface web M7](docs/decisions/ADR-013-interface-web-m7.md) et [ADR-015 — évaluation Langfuse](docs/decisions/ADR-015-evaluation-langfuse-datasets.md) |
 

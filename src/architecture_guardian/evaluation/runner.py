@@ -25,6 +25,7 @@ from architecture_guardian.bootstrap.observability import (
     create_observability,
 )
 from architecture_guardian.evaluation.adapter import adapt_case
+from architecture_guardian.evaluation.ci import CIMetadata, read_ci_metadata
 from architecture_guardian.evaluation.dataset import (
     DatasetItemLike,
     DatasetLike,
@@ -54,8 +55,11 @@ from architecture_guardian.evaluation.models import (
 )
 from architecture_guardian.evaluation.report import (
     DryRunCase,
+    build_dry_run_report,
+    build_experiment_report,
     render_dry_run,
     render_experiment,
+    write_report,
 )
 from architecture_guardian.infrastructure.config import Settings
 from architecture_guardian.infrastructure.logging import configure_logging
@@ -64,6 +68,14 @@ logger = logging.getLogger(__name__)
 
 _EXPERIMENT_NAME = "architecture-guardian-m4-evaluation"
 _DATASET_VERSION_UNKNOWN = "unknown"
+
+
+class UnknownCaseIdError(ValueError):
+    """A requested case id is not present in the active dataset."""
+
+    def __init__(self, case_ids: Sequence[str]) -> None:
+        super().__init__("Unknown case id(s): " + ", ".join(sorted(case_ids)))
+        self.case_ids = tuple(sorted(case_ids))
 
 
 @dataclass(frozen=True, slots=True)
@@ -83,8 +95,10 @@ def prepare_cases(
     dataset: DatasetLike,
     *,
     include_relationship_descriptions: bool = True,
+    case_ids: frozenset[str] | None = None,
 ) -> tuple[PreparedCase, ...]:
     prepared: list[PreparedCase] = []
+    seen_case_ids: set[str] = set()
     for item in active_items(dataset):
         try:
             case = parse_dataset_case(
@@ -94,14 +108,18 @@ def prepare_cases(
                 raw_metadata=item.metadata,
             )
         except DatasetCaseError as error:
-            prepared.append(
-                PreparedCase(
-                    item=item,
-                    item_id=item.id,
-                    case=None,
-                    errors=(error.code,),
+            if case_ids is None:
+                prepared.append(
+                    PreparedCase(
+                        item=item,
+                        item_id=item.id,
+                        case=None,
+                        errors=(error.code,),
+                    )
                 )
-            )
+            continue
+        seen_case_ids.add(case.payload.case_id)
+        if case_ids is not None and case.payload.case_id not in case_ids:
             continue
         adaptation = adapt_case(
             case,
@@ -116,6 +134,10 @@ def prepare_cases(
                 warnings=adaptation.warnings,
             )
         )
+    if case_ids is not None:
+        unknown = case_ids - seen_case_ids
+        if unknown:
+            raise UnknownCaseIdError(tuple(unknown))
     return tuple(prepared)
 
 
@@ -146,16 +168,25 @@ class EvaluationRunner:
         analyze: AnalyzeArchitecture,
         judge: Judge | None = None,
         run_name: str | None = None,
+        ci_metadata: CIMetadata | None = None,
     ) -> None:
         self._settings = settings
         self._analyze = analyze
         self._judge = judge
         self._run_name = run_name
         self._judge_model = settings.eval_judge_model
+        self._ci_metadata = ci_metadata or CIMetadata()
+        self.executed_at: str | None = None
 
-    def run(self, dataset: DatasetLike) -> Any:
+    def run(
+        self,
+        dataset: DatasetLike,
+        *,
+        items: Sequence[DatasetItemLike] | None = None,
+    ) -> Any:
         executed_at_dt = datetime.now(UTC)
         executed_at = executed_at_dt.isoformat()
+        self.executed_at = executed_at
         metadata = {
             "dataset": dataset.name,
             "dataset_version": dataset_version(dataset) or _DATASET_VERSION_UNKNOWN,
@@ -169,6 +200,7 @@ class EvaluationRunner:
                 self._settings.eval_include_relationship_descriptions
             ).lower(),
         }
+        metadata.update(self._ci_metadata.as_experiment_metadata())
         run_name = self._run_name or (
             f"{executed_at_dt.strftime('%Y%m%dT%H%M%SZ')}"
             f"-{_safe_name(self._settings.ai_model)}"
@@ -185,6 +217,7 @@ class EvaluationRunner:
             run_evaluators=[self._run_evaluator],
             max_concurrency=self._settings.eval_max_concurrency,
             metadata=metadata,
+            items=items,
         )
 
     async def _task(self, *, item: DatasetItemLike, **kwargs: Any) -> dict[str, object]:
@@ -388,6 +421,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         "include" if settings.eval_include_relationship_descriptions else "omit"
     )
     include_relationship_descriptions = description_mode == "include"
+    try:
+        case_ids = _parse_case_ids(args.case_ids)
+    except ValueError as error:
+        print(str(error), file=sys.stderr)
+        return 2
+    ci_metadata = read_ci_metadata()
     if max_concurrency < 1:
         print("max-concurrency must be at least 1.", file=sys.stderr)
         return 2
@@ -403,20 +442,42 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         client = create_langfuse_client(settings)
         dataset = LangfuseDatasetReader(client).get_dataset(dataset_name)
-        prepared = prepare_cases(
-            dataset,
-            include_relationship_descriptions=include_relationship_descriptions,
-        )
+        try:
+            prepared = prepare_cases(
+                dataset,
+                include_relationship_descriptions=include_relationship_descriptions,
+                case_ids=case_ids,
+            )
+        except UnknownCaseIdError as error:
+            print(str(error), file=sys.stderr)
+            return 2
         if not prepared:
             print("The dataset contains no ACTIVE item.", file=sys.stderr)
             return 2
         if not args.execute:
+            dry_cases = dry_run_cases(prepared)
+            if args.json_output:
+                write_report(
+                    args.json_output,
+                    build_dry_run_report(
+                        dataset_name=dataset.name,
+                        dataset_version=dataset_version(dataset),
+                        cases=dry_cases,
+                        config=_report_config(
+                            settings,
+                            max_concurrency=max_concurrency,
+                            judge_enabled=False,
+                            relationship_descriptions=description_mode,
+                        ),
+                        ci_metadata=ci_metadata,
+                    ),
+                )
             print(
                 render_dry_run(
                     dataset_name=dataset.name,
                     dataset_version=dataset_version(dataset),
                     total_items=len(dataset.items),
-                    cases=dry_run_cases(prepared),
+                    cases=dry_cases,
                     relationship_descriptions=description_mode,
                 )
             )
@@ -464,8 +525,29 @@ def main(argv: Sequence[str] | None = None) -> int:
             analyze=analyze,
             judge=judge,
             run_name=args.run_name,
+            ci_metadata=ci_metadata,
         )
-        result = runner.run(dataset)
+        selected_items = (
+            [prepared_case.item for prepared_case in prepared] if case_ids is not None else None
+        )
+        result = runner.run(dataset, items=selected_items)
+        if args.json_output:
+            write_report(
+                args.json_output,
+                build_experiment_report(
+                    result,
+                    dataset=dataset,
+                    dataset_version=dataset_version(dataset),
+                    config=_report_config(
+                        runner_settings,
+                        max_concurrency=max_concurrency,
+                        judge_enabled=judge is not None,
+                        relationship_descriptions=description_mode,
+                    ),
+                    ci_metadata=ci_metadata,
+                    executed_at=runner.executed_at,
+                ),
+            )
         print(render_experiment(result, dataset_name=dataset.name))
         return 0
     except Exception as error:
@@ -520,6 +602,19 @@ def _build_parser() -> argparse.ArgumentParser:
         ),
     )
     parser.add_argument(
+        "--case-ids",
+        default=None,
+        help=(
+            "Comma-separated case ids to execute, for example "
+            "M4-001,M4-003,M4-007. Unknown ids are rejected."
+        ),
+    )
+    parser.add_argument(
+        "--json-output",
+        default=None,
+        help="Write a versioned JSON report to this path.",
+    )
+    parser.add_argument(
         "--run-name",
         default=None,
         help="Explicit Langfuse experiment run name.",
@@ -554,6 +649,34 @@ def _safe_client_shutdown(client: Any) -> None:
         client.shutdown()
     except Exception as error:
         logger.warning("Langfuse client shutdown failed (%s).", type(error).__name__)
+
+
+def _parse_case_ids(value: str | None) -> frozenset[str] | None:
+    if value is None:
+        return None
+    case_ids = [part.strip() for part in value.split(",") if part.strip()]
+    if not case_ids:
+        raise ValueError("--case-ids must contain at least one case id.")
+    return frozenset(case_ids)
+
+
+def _report_config(
+    settings: Settings,
+    *,
+    max_concurrency: int,
+    judge_enabled: bool,
+    relationship_descriptions: str,
+) -> dict[str, object]:
+    return {
+        "provider": settings.ai_provider,
+        "model": settings.ai_model,
+        "prompt_version": settings.ai_prompt_version,
+        "relationship_descriptions": relationship_descriptions,
+        "judge_enabled": judge_enabled,
+        "judge_model": settings.eval_judge_model,
+        "max_concurrency": max_concurrency,
+        "environment": settings.environment,
+    }
 
 
 def _has_langfuse_keys(settings: Settings) -> bool:

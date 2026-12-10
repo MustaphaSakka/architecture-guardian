@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
 from types import SimpleNamespace
 from typing import cast
 
@@ -16,6 +18,7 @@ from architecture_guardian.evaluation.models import (
 )
 from architecture_guardian.evaluation.runner import (
     EvaluationRunner,
+    UnknownCaseIdError,
     dry_run_cases,
     main,
     prepare_cases,
@@ -30,6 +33,7 @@ from tests.unit.evaluation.helpers import (
     make_provider_failure_report,
     make_report,
     make_result,
+    run_async,
     wrapped_case,
 )
 
@@ -61,6 +65,66 @@ def _item(case_id: str = "M4-001") -> FakeDatasetItem:
         expected_output=raw_expected,
         metadata=raw_metadata,
     )
+
+
+def test_prepare_cases_filters_selected_case_ids() -> None:
+    dataset = FakeDataset([_item("M4-001"), _item("M4-003")])
+
+    prepared = prepare_cases(dataset, case_ids=frozenset({"M4-001"}))
+
+    assert len(prepared) == 1
+    assert prepared[0].case is not None
+    assert prepared[0].case.payload.case_id == "M4-001"
+
+
+def test_selected_invalid_case_remains_invalid_without_execution() -> None:
+    case = make_case(
+        case_id="M4-004",
+        elements=[SyntheticElement(id="core", name="Core", type="Container")],
+        relationships=[
+            SyntheticRelationship(source="core", destination="missing", description="Gère")
+        ],
+    )
+    raw_input, raw_expected, raw_metadata = wrapped_case(case)
+    item = FakeDatasetItem(
+        item_id=case.item_id,
+        input=raw_input,
+        expected_output=raw_expected,
+        metadata=raw_metadata,
+    )
+    fake_analyze = FakeAnalyze()
+    runner = EvaluationRunner(
+        settings=_settings(),
+        analyze=cast(AnalyzeArchitecture, fake_analyze),
+    )
+    prepared = prepare_cases(
+        FakeDataset([item]),
+        case_ids=frozenset({"M4-004"}),
+    )
+
+    assert len(prepared) == 1
+    assert prepared[0].valid is False
+    run_result = run_async(runner._run_item(prepared[0].item))
+
+    assert run_result.status is CaseStatus.DATASET_INVALID
+    assert fake_analyze.evaluations == []
+
+
+def test_unknown_case_id_is_rejected() -> None:
+    dataset = FakeDataset([_item("M4-001")])
+
+    with pytest.raises(UnknownCaseIdError, match="M4-999"):
+        prepare_cases(dataset, case_ids=frozenset({"M4-999"}))
+
+
+def test_runner_passes_selected_items_to_experiment() -> None:
+    dataset = FakeDataset([_item("M4-001"), _item("M4-003")])
+    prepared = prepare_cases(dataset, case_ids=frozenset({"M4-001"}))
+    runner = _runner()
+
+    runner.run(dataset, items=[prepared[0].item])
+
+    assert dataset.run_items == [prepared[0].item]
 
 
 def test_prepare_cases_separates_valid_and_invalid_cases() -> None:
@@ -284,6 +348,57 @@ def test_dry_run_cli_makes_no_ai_call(
     output = capsys.readouterr().out
     assert "Valid cases: 1" in output
     assert "Dry-run: no AI call and no experiment created." in output
+
+
+def test_dry_run_cli_writes_json_for_selected_cases(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    dataset = FakeDataset([_item("M4-001"), _item("M4-003")])
+    reader = SimpleNamespace(get_dataset=lambda name: dataset)
+    client = SimpleNamespace(shutdown=lambda: None)
+    settings = Settings(
+        _env_file=None,
+        langfuse_enabled=True,
+        langfuse_public_key="pk-lf-test",
+        langfuse_secret_key="sk-lf-test",
+        ai_enabled=False,
+    )
+    monkeypatch.setattr(runner_module, "Settings", lambda: settings)
+    monkeypatch.setattr(runner_module, "create_langfuse_client", lambda value: client)
+    monkeypatch.setattr(runner_module, "LangfuseDatasetReader", lambda value: reader)
+    destination = tmp_path / "reports" / "dry-run.json"
+
+    assert main(["--case-ids", "M4-001", "--json-output", str(destination)]) == 0
+
+    payload = json.loads(destination.read_text(encoding="utf-8"))
+    assert payload["mode"] == "dry_run"
+    assert payload["counts"]["total"] == 1
+    assert payload["cases"][0]["case_id"] == "M4-001"
+    assert "Dry-run" in capsys.readouterr().out
+
+
+def test_unknown_case_id_is_rejected_by_cli(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    dataset = FakeDataset([_item("M4-001")])
+    reader = SimpleNamespace(get_dataset=lambda name: dataset)
+    client = SimpleNamespace(shutdown=lambda: None)
+    settings = Settings(
+        _env_file=None,
+        langfuse_enabled=True,
+        langfuse_public_key="pk-lf-test",
+        langfuse_secret_key="sk-lf-test",
+        ai_enabled=False,
+    )
+    monkeypatch.setattr(runner_module, "Settings", lambda: settings)
+    monkeypatch.setattr(runner_module, "create_langfuse_client", lambda value: client)
+    monkeypatch.setattr(runner_module, "LangfuseDatasetReader", lambda value: reader)
+
+    assert main(["--case-ids", "M4-999"]) == 2
+    assert "Unknown case id" in capsys.readouterr().err
 
 
 def test_execute_requires_ai_enabled(

@@ -25,9 +25,35 @@ uv run architecture-guardian-eval --execute --judge \
 ```
 
 Options : `--dataset`, `--execute`, `--judge`, `--judge-model`,
-`--max-concurrency`, `--run-name`, `--relationship-descriptions include|omit`.
+`--max-concurrency`, `--run-name`, `--relationship-descriptions include|omit`,
+`--case-ids`, `--json-output`.
 
 Le dry-run ne crée aucune expérience et n'appelle jamais le provider IA.
+
+### Sélection de cas et rapport JSON
+
+```bash
+# Smoke local sur trois cas, avec rapport JSON
+GUARDIAN_LANGFUSE_ENABLED=true uv run architecture-guardian-eval \
+  --execute --max-concurrency 1 \
+  --relationship-descriptions include \
+  --case-ids M4-001,M4-003,M4-007 \
+  --json-output reports/ai-eval-smoke.json
+```
+
+`--case-ids` valide les identifiants contre le dataset actif ; un identifiant
+inconnu est refusé avant tout appel IA. Les cas invalides restent
+`DATASET_INVALID`, ne sont jamais exécutés et sont exclus des dénominateurs.
+
+`--json-output` produit un rapport stable `schema_version: "1.0"` avec dataset,
+expérience Langfuse, métadonnées CI, configuration, métriques et dénominateurs,
+compteurs et diagnostics par cas. Les métriques non calculables ont
+`value: null` et une `reason` explicite (`denominator_zero`, `judge_disabled`).
+Aucun secret, prompt ou réponse brute n’y figure.
+
+Métadonnées CI lues lorsqu’elles existent : `CI_COMMIT_SHA`,
+`CI_COMMIT_REF_NAME`, `CI_PIPELINE_ID`, `CI_JOB_ID`. En local, elles restent
+nulles ; l’exécution n’en dépend pas.
 
 ## Transformation du dataset
 

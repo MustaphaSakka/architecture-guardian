@@ -218,10 +218,17 @@ class FakeDataset:
         self.items: Sequence[DatasetItemLike] = list(items)
         self.updated_at = datetime(2026, 12, 10, tzinfo=UTC)
         self.run_kwargs: dict[str, object] = {}
+        self.run_items: Sequence[DatasetItemLike] | None = None
         self.run_result: object | None = None
 
-    def run_experiment(self, **kwargs: Any) -> Any:
+    def run_experiment(
+        self,
+        *,
+        items: Sequence[DatasetItemLike] | None = None,
+        **kwargs: Any,
+    ) -> Any:
         self.run_kwargs = dict(kwargs)
+        self.run_items = items
         if self.run_result is not None:
             return self.run_result
         return FakeExperimentResult()
