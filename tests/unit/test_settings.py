@@ -53,6 +53,11 @@ _GUARDIAN_ENV_VARS = (
     "GUARDIAN_LANGFUSE_PUBLIC_KEY",
     "GUARDIAN_LANGFUSE_SECRET_KEY",
     "GUARDIAN_LANGFUSE_BASE_URL",
+    "GUARDIAN_EVAL_DATASET_NAME",
+    "GUARDIAN_EVAL_MAX_CONCURRENCY",
+    "GUARDIAN_EVAL_JUDGE_MODEL",
+    "GUARDIAN_EVAL_JUDGE_PROMPT_VERSION",
+    "GUARDIAN_EVAL_JUDGE_MAX_OUTPUT_TOKENS",
 )
 
 
@@ -105,6 +110,11 @@ def test_settings_defaults(
     assert settings.langfuse_public_key is None
     assert settings.langfuse_secret_key is None
     assert settings.langfuse_base_url == "https://cloud.langfuse.com"
+    assert settings.eval_dataset_name == "architecture-guardian-evaluation-v1"
+    assert settings.eval_max_concurrency == 1
+    assert settings.eval_judge_model is None
+    assert settings.eval_judge_prompt_version == "judge-v1"
+    assert settings.eval_judge_max_output_tokens == 1024
 
 
 def test_environment_variables_override_defaults(
@@ -291,6 +301,31 @@ def test_langfuse_settings_are_read_from_unprefixed_environment(
     assert settings.langfuse_secret_key.get_secret_value() == "sk-lf-test"
     assert settings.langfuse_base_url == "https://cloud.langfuse.com"
     assert "sk-lf-test" not in repr(settings)
+
+
+def test_evaluation_settings_can_be_overridden(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    _clear_guardian_environment(monkeypatch)
+    monkeypatch.setenv("GUARDIAN_EVAL_DATASET_NAME", "  custom-dataset  ")
+    monkeypatch.setenv("GUARDIAN_EVAL_MAX_CONCURRENCY", "3")
+    monkeypatch.setenv("GUARDIAN_EVAL_JUDGE_MODEL", "  judge-model  ")
+    monkeypatch.setenv("GUARDIAN_EVAL_JUDGE_PROMPT_VERSION", "judge-v2")
+    monkeypatch.setenv("GUARDIAN_EVAL_JUDGE_MAX_OUTPUT_TOKENS", "512")
+
+    settings = Settings()
+
+    assert settings.eval_dataset_name == "custom-dataset"
+    assert settings.eval_max_concurrency == 3
+    assert settings.eval_judge_model == "judge-model"
+    assert settings.eval_judge_prompt_version == "judge-v2"
+    assert settings.eval_judge_max_output_tokens == 512
+
+
+def test_blank_judge_model_is_normalized_to_none() -> None:
+    assert Settings.model_validate({"eval_judge_model": "   "}).eval_judge_model is None
 
 
 def test_langfuse_prefixed_aliases_are_supported(

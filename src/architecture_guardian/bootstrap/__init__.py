@@ -9,7 +9,10 @@ from architecture_guardian.bootstrap.architecture import (
     create_architecture_loader,
     create_load_architecture,
 )
-from architecture_guardian.bootstrap.observability import create_observability
+from architecture_guardian.bootstrap.observability import (
+    create_langfuse_client,
+    create_observability,
+)
 from architecture_guardian.bootstrap.reporting import create_report_service
 from architecture_guardian.bootstrap.rules import (
     create_evaluate_architecture,
@@ -22,6 +25,7 @@ __all__ = [
     "create_application",
     "create_architecture_loader",
     "create_evaluate_architecture",
+    "create_langfuse_client",
     "create_load_architecture",
     "create_observability",
     "create_report_service",

@@ -103,6 +103,15 @@ class Settings(BaseSettings):
         ),
     )
 
+    eval_dataset_name: str = Field(
+        default="architecture-guardian-evaluation-v1",
+        min_length=1,
+    )
+    eval_max_concurrency: int = Field(default=1, ge=1, le=20)
+    eval_judge_model: str | None = None
+    eval_judge_prompt_version: str = Field(default="judge-v1", min_length=1)
+    eval_judge_max_output_tokens: int = Field(default=1024, gt=0)
+
     @field_validator("app_name", "host", mode="before")
     @classmethod
     def _strip_required_text(cls, value: Any) -> Any:
@@ -136,12 +145,22 @@ class Settings(BaseSettings):
         "ai_base_url",
         "ai_prompt_version",
         "langfuse_base_url",
+        "eval_dataset_name",
+        "eval_judge_prompt_version",
         mode="before",
     )
     @classmethod
     def _strip_ai_text(cls, value: Any) -> Any:
         if isinstance(value, str):
             return value.strip()
+        return value
+
+    @field_validator("eval_judge_model", mode="before")
+    @classmethod
+    def _normalize_judge_model(cls, value: Any) -> Any:
+        if isinstance(value, str):
+            stripped = value.strip()
+            return stripped or None
         return value
 
     @field_validator("ai_base_url")

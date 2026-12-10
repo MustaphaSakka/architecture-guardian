@@ -15,7 +15,7 @@ logger = logging.getLogger(__name__)
 ClientFactory = Callable[[Settings], Any]
 
 
-def _create_langfuse_client(settings: Settings) -> Any:
+def create_langfuse_client(settings: Settings) -> Any:
     from langfuse import Langfuse
 
     from architecture_guardian.infrastructure.observability.masking import (
@@ -58,7 +58,7 @@ def create_observability(
         return NullObservability()
 
     try:
-        client = (client_factory or _create_langfuse_client)(settings)
+        client = (client_factory or create_langfuse_client)(settings)
         from architecture_guardian.infrastructure.observability import (
             LangfuseObservability,
         )

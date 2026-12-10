@@ -28,6 +28,7 @@ dev = [
 
 [project.scripts]
 architecture-guardian = "architecture_guardian.bootstrap.cli:main"
+architecture-guardian-eval = "architecture_guardian.evaluation.runner:main"
 
 [build-system]
 requires = ["hatchling"]

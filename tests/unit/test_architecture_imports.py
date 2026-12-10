@@ -12,6 +12,7 @@ _SRC_ROOT = Path(__file__).resolve().parents[2] / "src" / "architecture_guardian
 _FORBIDDEN_IMPORTS: dict[str, set[str]] = {
     "domain": {
         "architecture_guardian.application",
+        "architecture_guardian.evaluation",
         "architecture_guardian.infrastructure",
         "architecture_guardian.interfaces",
         "architecture_guardian.bootstrap",
@@ -31,6 +32,7 @@ _FORBIDDEN_IMPORTS: dict[str, set[str]] = {
         "yaml",
     },
     "application": {
+        "architecture_guardian.evaluation",
         "architecture_guardian.infrastructure",
         "architecture_guardian.interfaces",
         "architecture_guardian.bootstrap",
@@ -45,15 +47,17 @@ _FORBIDDEN_IMPORTS: dict[str, set[str]] = {
         "opentelemetry",
         "yaml",
     },
-    "infrastructure": {
-        "architecture_guardian.interfaces",
-        "architecture_guardian.bootstrap",
-    },
     "interfaces": {
         "architecture_guardian.bootstrap",
+        "architecture_guardian.evaluation",
         "architecture_guardian.infrastructure",
         "langfuse",
         "opentelemetry",
+    },
+    "infrastructure": {
+        "architecture_guardian.bootstrap",
+        "architecture_guardian.evaluation",
+        "architecture_guardian.interfaces",
     },
 }
 
@@ -103,3 +107,15 @@ def test_layer_import_rules() -> None:
 
     if violations:
         pytest.fail("Dependency rule violations:\n" + "\n".join(violations))
+
+
+def test_evaluation_does_not_import_interfaces() -> None:
+    violations: list[str] = []
+    for path in sorted((_SRC_ROOT / "evaluation").rglob("*.py")):
+        for module in _imported_modules(path):
+            if module == "architecture_guardian.interfaces" or module.startswith(
+                "architecture_guardian.interfaces."
+            ):
+                violations.append(f"{path.relative_to(_SRC_ROOT)} imports {module}")
+    if violations:
+        pytest.fail("Evaluation interface imports:\n" + "\n".join(violations))
