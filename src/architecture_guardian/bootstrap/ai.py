@@ -34,6 +34,10 @@ def create_analysis_provider(settings: Settings) -> ArchitectureAnalysisProvider
             response_format=settings.ai_response_format,
             prompt_version=settings.ai_prompt_version,
             user_agent=f"{settings.app_name}/{settings.app_version}",
+            environment=settings.environment,
+            capture_raw_response=settings.ai_capture_raw_response,
+            raw_response_dir=settings.ai_raw_response_dir,
+            raw_response_max_bytes=settings.ai_raw_response_max_bytes,
         )
     )
 

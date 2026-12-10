@@ -300,6 +300,49 @@ Un avertissement `ASSESSMENT_CONTRADICTS_M3` est ajouté si l'évaluation global
 
 Aucun retry automatique. Aucune boucle de requêtes.
 
+### 10.1 Diagnostic des réponses invalides
+
+Les échecs de schéma et de domaine ajoutent un trailer expurgé à
+`error_message` :
+
+```text
+[diagnostic={"code": "DOMAIN_EVIDENCE_M3_RULE_ID_REQUIRED", "stage": "domain", "fields": ["evidence.rule_id"]}]
+```
+
+Codes stables notables :
+
+- `SCHEMA_MISSING_FIELD`, `SCHEMA_UNKNOWN_FIELD`, `SCHEMA_INVALID_ENUM`,
+  `SCHEMA_INVALID_TYPE`, `SCHEMA_INVALID_LENGTH`, `SCHEMA_INVALID_VALUE` ;
+- `DOMAIN_EVIDENCE_M3_RULE_ID_REQUIRED`,
+  `DOMAIN_EVIDENCE_MODEL_REFERENCE_REQUIRED`, `DOMAIN_DUPLICATE_ID`,
+  `DOMAIN_EMPTY_FIELD`, `DOMAIN_INVALID_CONFIDENCE`,
+  `DOMAIN_VALIDATION_ERROR`.
+
+Les logs structurés contiennent `provider`, `model`, `validation_stage`,
+`error_code`, `diagnostic_code`, `invalid_fields`, `validation_detail`,
+`content_characters`, `response_bytes`, `finish_reason` et `attempts`.
+Aucune valeur d’entrée, aucun prompt et aucune réponse complète ne sont
+journalisés. Les valeurs Pydantic sont exclues via
+`errors(include_input=False)`.
+
+Le code métier reste `AI_INVALID_RESPONSE` ; les contrats REST/MCP ne changent
+pas. Le module d’évaluation conserve en plus `validation_stage`,
+`invalid_fields`, `diagnostic_code`, `finish_reason`, `content_characters` et
+`max_output_tokens`.
+
+### 10.2 Capture brute en développement
+
+```dotenv
+GUARDIAN_AI_CAPTURE_RAW_RESPONSE=false
+GUARDIAN_AI_RAW_RESPONSE_MAX_BYTES=65536
+GUARDIAN_AI_RAW_RESPONSE_DIR=reports/diagnostics
+```
+
+La capture est désactivée par défaut. Elle n’est possible qu’avec
+`GUARDIAN_ENVIRONMENT=development`, un flag explicite et un répertoire sous
+`reports/`. Le fichier local est expurgé, tronqué et jamais envoyé à Langfuse
+ni exposé par REST/MCP. Si l’expurgation échoue, aucun fichier n’est écrit.
+
 ---
 
 ## 11. Démonstration

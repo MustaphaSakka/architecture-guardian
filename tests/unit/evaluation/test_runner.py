@@ -27,6 +27,7 @@ from tests.unit.evaluation.helpers import (
     FakeDatasetItem,
     FakeJudge,
     make_case,
+    make_provider_failure_report,
     make_report,
     make_result,
     wrapped_case,
@@ -145,6 +146,27 @@ async def test_run_item_records_analysis_failure() -> None:
 
     assert result.status is CaseStatus.FAILED
     assert result.error_code == "UNEXPECTED_ERROR"
+
+
+async def test_run_item_propagates_provider_diagnostic_fields() -> None:
+    runner = EvaluationRunner(
+        settings=_settings(),
+        analyze=cast(
+            AnalyzeArchitecture,
+            FakeAnalyze(report=make_provider_failure_report()),
+        ),
+    )
+
+    result = await runner._run_item(_item())
+
+    assert result.status is CaseStatus.FAILED
+    assert result.error_type == "AI_INVALID_RESPONSE"
+    assert result.validation_stage == "domain"
+    assert result.invalid_fields == ("evidence.rule_id",)
+    assert result.diagnostic_code == "DOMAIN_EVIDENCE_M3_RULE_ID_REQUIRED"
+    assert result.finish_reason == "stop"
+    assert result.content_characters == 12_345
+    assert result.max_output_tokens == 16_000
 
 
 async def test_evaluator_adds_recommendation_quality_only_with_judge() -> None:

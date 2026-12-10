@@ -43,6 +43,9 @@ _GUARDIAN_ENV_VARS = (
     "GUARDIAN_AI_MAX_DESCRIPTION_CHARS",
     "GUARDIAN_AI_MAX_PROPERTY_VALUE_CHARS",
     "GUARDIAN_AI_MAX_PROPERTIES_PER_ELEMENT",
+    "GUARDIAN_AI_CAPTURE_RAW_RESPONSE",
+    "GUARDIAN_AI_RAW_RESPONSE_MAX_BYTES",
+    "GUARDIAN_AI_RAW_RESPONSE_DIR",
     "OPENCODE_API_KEY",
     "GUARDIAN_OPENCODE_API_KEY",
     "GUARDIAN_LANGFUSE_ENABLED",
@@ -106,6 +109,9 @@ def test_settings_defaults(
     assert settings.ai_max_description_chars == 2_000
     assert settings.ai_max_property_value_chars == 500
     assert settings.ai_max_properties_per_element == 50
+    assert settings.ai_capture_raw_response is False
+    assert settings.ai_raw_response_max_bytes == 65_536
+    assert settings.ai_raw_response_dir == Path("reports") / "diagnostics"
     assert settings.opencode_api_key is None
     assert settings.langfuse_enabled is False
     assert settings.langfuse_public_key is None
@@ -215,6 +221,23 @@ def test_ai_settings_can_be_overridden(
     assert settings.ai_include_properties is False
     assert settings.ai_response_format == "json_object"
     assert settings.ai_prompt_version == "test-v1"
+
+
+def test_raw_response_capture_settings_can_be_overridden(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    _clear_guardian_environment(monkeypatch)
+    monkeypatch.setenv("GUARDIAN_AI_CAPTURE_RAW_RESPONSE", "true")
+    monkeypatch.setenv("GUARDIAN_AI_RAW_RESPONSE_MAX_BYTES", "2048")
+    monkeypatch.setenv("GUARDIAN_AI_RAW_RESPONSE_DIR", "reports/custom")
+
+    settings = Settings()
+
+    assert settings.ai_capture_raw_response is True
+    assert settings.ai_raw_response_max_bytes == 2048
+    assert settings.ai_raw_response_dir == Path("reports/custom")
 
 
 def test_opencode_api_key_is_read_from_unprefixed_environment(

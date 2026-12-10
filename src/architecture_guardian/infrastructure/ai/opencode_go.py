@@ -11,7 +11,9 @@ import logging
 import time
 import uuid
 from dataclasses import dataclass, replace
-from typing import Literal
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any, Literal
 from urllib.parse import urlparse
 
 import httpx2
@@ -46,11 +48,34 @@ from architecture_guardian.infrastructure.ai.schemas import (
     HypothesisSchema,
     ObservationSchema,
 )
+from architecture_guardian.infrastructure.logging.redaction import redact_sensitive_data
 
 logger = logging.getLogger(__name__)
 
 _PROVIDER_NAME = "opencode_go"
 _TEMPERATURE = 0.1
+_MAX_DETAIL_CHARS = 300
+
+_SCHEMA_CODES = {
+    "missing": "SCHEMA_MISSING_FIELD",
+    "extra_forbidden": "SCHEMA_UNKNOWN_FIELD",
+    "enum": "SCHEMA_INVALID_ENUM",
+    "literal_error": "SCHEMA_INVALID_ENUM",
+    "int_type": "SCHEMA_INVALID_TYPE",
+    "float_type": "SCHEMA_INVALID_TYPE",
+    "str_type": "SCHEMA_INVALID_TYPE",
+    "bool_type": "SCHEMA_INVALID_TYPE",
+    "list_type": "SCHEMA_INVALID_TYPE",
+    "dict_type": "SCHEMA_INVALID_TYPE",
+    "string_too_short": "SCHEMA_INVALID_LENGTH",
+    "string_too_long": "SCHEMA_INVALID_LENGTH",
+    "too_long": "SCHEMA_INVALID_LENGTH",
+    "too_short": "SCHEMA_INVALID_LENGTH",
+    "greater_than_equal": "SCHEMA_INVALID_VALUE",
+    "less_than_equal": "SCHEMA_INVALID_VALUE",
+    "greater_than": "SCHEMA_INVALID_VALUE",
+    "less_than": "SCHEMA_INVALID_VALUE",
+}
 
 
 @dataclass(frozen=True, slots=True)
@@ -66,6 +91,10 @@ class OpenCodeGoConfig:
     prompt_version: str
     user_agent: str
     max_response_bytes: int = 2_000_000
+    environment: str = "production"
+    capture_raw_response: bool = False
+    raw_response_dir: Path = Path("reports") / "diagnostics"
+    raw_response_max_bytes: int = 65_536
 
     def __post_init__(self) -> None:
         if self.base_url is None or not self.base_url.strip():
@@ -82,6 +111,10 @@ class OpenCodeGoConfig:
             raise ValueError("OpenCode Go max output tokens must be positive")
         if self.max_response_bytes <= 0:
             raise ValueError("OpenCode Go max response bytes must be positive")
+        if not self.environment.strip():
+            raise ValueError("OpenCode Go environment must not be empty")
+        if self.raw_response_max_bytes <= 0:
+            raise ValueError("OpenCode Go raw response max bytes must be positive")
         if self.response_format not in {"none", "json_object"}:
             raise ValueError("OpenCode Go response format must be 'none' or 'json_object'")
 
@@ -149,8 +182,10 @@ class OpenCodeGoArchitectureAnalysisProvider:
                 self._http_error(response.status_code, duration_ms),
                 context_characters,
             )
+        response_bytes = len(response.body.encode("utf-8"))
+        self._capture_raw_response(response.body, response_bytes)
         return self._with_context_characters(
-            self._parse_success(response, duration_ms),
+            self._parse_success(response, duration_ms, response_bytes),
             context_characters,
         )
 
@@ -166,6 +201,76 @@ class OpenCodeGoArchitectureAnalysisProvider:
                 context_characters=context_characters,
             ),
         )
+
+    def _log_invalid_response(
+        self,
+        *,
+        stage: str,
+        diagnostic_code: str,
+        invalid_fields: tuple[str, ...],
+        detail: str,
+        metadata: AnalysisMetadata,
+        response_bytes: int,
+    ) -> None:
+        """Log safe, structured validation diagnostics without prompt or response content."""
+        logger.warning(
+            "OpenCode Go response failed %s validation (%s).",
+            stage,
+            diagnostic_code,
+            extra={
+                "provider": _PROVIDER_NAME,
+                "model": self._config.model,
+                "validation_stage": stage,
+                "error_code": AnalysisErrorCode.AI_INVALID_RESPONSE.value,
+                "diagnostic_code": diagnostic_code,
+                "invalid_fields": list(invalid_fields),
+                "validation_detail": detail,
+                "content_characters": metadata.content_characters,
+                "response_bytes": response_bytes,
+                "finish_reason": metadata.finish_reason,
+                "attempts": 1,
+            },
+        )
+
+    def _capture_raw_response(self, body: str, response_bytes: int) -> None:
+        """Write a redacted, bounded raw response in development when explicitly enabled."""
+        if not self._config.capture_raw_response:
+            return
+        if self._config.environment.strip().lower() != "development":
+            logger.warning("Raw AI response capture ignored outside development.")
+            return
+        try:
+            reports_root = Path("reports").resolve()
+            directory = self._config.raw_response_dir.resolve()
+            if not directory.is_relative_to(reports_root):
+                logger.warning("Raw AI response capture skipped: directory is outside reports/.")
+                return
+            redacted = redact_sensitive_data(body)
+            max_bytes = self._config.raw_response_max_bytes
+            truncated = len(redacted) > max_bytes
+            payload = redacted[:max_bytes]
+            captured_at = datetime.now(UTC)
+            directory.mkdir(parents=True, exist_ok=True)
+            file_path = directory / (
+                f"m4-{captured_at.strftime('%Y%m%dT%H%M%SZ')}-{uuid.uuid4().hex[:8]}.txt"
+            )
+            header = (
+                f"provider={_PROVIDER_NAME}\n"
+                f"model={self._config.model}\n"
+                f"environment={self._config.environment}\n"
+                f"captured_at={captured_at.isoformat()}\n"
+                f"response_bytes={response_bytes}\n"
+                f"max_bytes={max_bytes}\n"
+                f"truncated={'true' if truncated else 'false'}\n"
+                "---\n"
+            )
+            file_path.write_text(header + payload, encoding="utf-8")
+            logger.info("Raw AI response captured: %s", file_path.name)
+        except Exception as error:
+            logger.warning(
+                "Raw AI response capture failed (%s); no file written.",
+                type(error).__name__,
+            )
 
     def _payload(self, request: ArchitectureAnalysisRequest) -> dict[str, object]:
         payload: dict[str, object] = {
@@ -225,6 +330,7 @@ class OpenCodeGoArchitectureAnalysisProvider:
         self,
         response: HttpResponse,
         duration_ms: int,
+        response_bytes: int,
     ) -> ArchitectureAnalysisReport:
         if len(response.body) > self._config.max_response_bytes:
             return self._invalid_response(
@@ -306,19 +412,67 @@ class OpenCodeGoArchitectureAnalysisProvider:
 
         try:
             parsed = AnalysisResponseSchema.model_validate_json(self._extract_json(content))
-        except (ValidationError, ValueError) as exc:
-            logger.warning("OpenCode Go response validation failed: %s", type(exc).__name__)
+        except ValidationError as exc:
+            errors = exc.errors(include_input=False, include_url=False)
+            invalid_fields = _pydantic_fields(errors)
+            code = _schema_code(errors)
+            detail = _sanitize_detail(str(errors[0].get("msg", "")) if errors else "")
+            self._log_invalid_response(
+                stage="schema",
+                diagnostic_code=code,
+                invalid_fields=invalid_fields,
+                detail=detail,
+                metadata=metadata,
+                response_bytes=response_bytes,
+            )
             return self._invalid_response(
-                "La reponse du fournisseur IA ne respecte pas le schema attendu.",
+                _diagnostic_message(
+                    "La reponse du fournisseur IA ne respecte pas le schema attendu.",
+                    code=code,
+                    stage="schema",
+                    fields=invalid_fields,
+                ),
+                metadata,
+            )
+        except ValueError:
+            self._log_invalid_response(
+                stage="schema",
+                diagnostic_code="SCHEMA_VALIDATION_ERROR",
+                invalid_fields=(),
+                detail="schema validation failed",
+                metadata=metadata,
+                response_bytes=response_bytes,
+            )
+            return self._invalid_response(
+                _diagnostic_message(
+                    "La reponse du fournisseur IA ne respecte pas le schema attendu.",
+                    code="SCHEMA_VALIDATION_ERROR",
+                    stage="schema",
+                    fields=(),
+                ),
                 metadata,
             )
 
         try:
             return self._to_report(parsed, metadata)
         except DomainValidationError as exc:
-            logger.warning("OpenCode Go response failed domain validation: %s", type(exc).__name__)
+            detail = _sanitize_detail(str(exc))
+            code, invalid_fields = _domain_diagnostic(detail)
+            self._log_invalid_response(
+                stage="domain",
+                diagnostic_code=code,
+                invalid_fields=invalid_fields,
+                detail=detail,
+                metadata=metadata,
+                response_bytes=response_bytes,
+            )
             return self._invalid_response(
-                "La reponse du fournisseur IA contient des references ou des champs invalides.",
+                _diagnostic_message(
+                    "La reponse du fournisseur IA contient des references ou des champs invalides.",
+                    code=code,
+                    stage="domain",
+                    fields=invalid_fields,
+                ),
                 metadata,
             )
 
@@ -511,3 +665,71 @@ class OpenCodeGoArchitectureAnalysisProvider:
     @staticmethod
     def _elapsed_ms(started_ns: int) -> int:
         return max(0, (time.monotonic_ns() - started_ns) // 1_000_000)
+
+
+def _diagnostic_message(
+    message: str,
+    *,
+    code: str,
+    stage: str,
+    fields: tuple[str, ...],
+) -> str:
+    payload = {
+        "code": code,
+        "stage": stage,
+        "fields": list(fields),
+    }
+    return f"{message} [diagnostic={json.dumps(payload, ensure_ascii=True)}]"
+
+
+def _pydantic_fields(errors: list[Any]) -> tuple[str, ...]:
+    return tuple(_format_loc(error.get("loc", ())) for error in errors[:10])
+
+
+def _format_loc(loc: object) -> str:
+    if not isinstance(loc, (list, tuple)):
+        return "response"
+    parts: list[str] = []
+    for item in loc:
+        if isinstance(item, int):
+            parts.append(f"[{item}]")
+        else:
+            text = str(item)
+            parts.append(f".{text}" if parts else text)
+    return "".join(parts) or "response"
+
+
+def _schema_code(errors: list[Any]) -> str:
+    if not errors:
+        return "SCHEMA_VALIDATION_ERROR"
+    error_type = errors[0].get("type")
+    if isinstance(error_type, str):
+        return _SCHEMA_CODES.get(error_type, "SCHEMA_VALIDATION_ERROR")
+    return "SCHEMA_VALIDATION_ERROR"
+
+
+def _domain_diagnostic(detail: str) -> tuple[str, tuple[str, ...]]:
+    lowered = detail.lower()
+    if "m3 rule evidence" in lowered:
+        return "DOMAIN_EVIDENCE_M3_RULE_ID_REQUIRED", ("evidence.rule_id",)
+    if "model observation evidence" in lowered:
+        return "DOMAIN_EVIDENCE_MODEL_REFERENCE_REQUIRED", (
+            "evidence.element_id",
+            "evidence.relationship_id",
+            "evidence.rule_id",
+        )
+    if "must be unique" in lowered:
+        return "DOMAIN_DUPLICATE_ID", ("ids",)
+    if "must not be empty" in lowered:
+        return "DOMAIN_EMPTY_FIELD", ("text",)
+    if "confidence" in lowered:
+        return "DOMAIN_INVALID_CONFIDENCE", ("confidence",)
+    return "DOMAIN_VALIDATION_ERROR", ()
+
+
+def _sanitize_detail(value: str) -> str:
+    redacted = redact_sensitive_data(value)
+    normalized = " ".join(redacted.split())
+    if not normalized:
+        return "validation failed"
+    return normalized[:_MAX_DETAIL_CHARS]

@@ -257,12 +257,20 @@ class EvaluationRunner:
             )
 
         status = _case_status(report.status.value)
+        analysis = CaseAnalysis.from_report(report)
         return CaseResult(
             case_id=case.payload.case_id,
             status=status,
             duration_ms=_elapsed_ms(started_ns),
             error_code=report.error_code.value if report.error_code is not None else None,
-            analysis=CaseAnalysis.from_report(report),
+            error_type=analysis.error_type,
+            finish_reason=analysis.finish_reason,
+            content_characters=analysis.content_characters,
+            max_output_tokens=analysis.max_output_tokens,
+            validation_stage=analysis.validation_stage,
+            invalid_fields=analysis.invalid_fields,
+            diagnostic_code=analysis.diagnostic_code,
+            analysis=analysis,
             warnings=adaptation.warnings,
         )
 

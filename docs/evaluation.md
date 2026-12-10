@@ -166,6 +166,14 @@ Le matching normalise accents, casse et ponctuation, puis combine :
 Appariement glouton un-à-un, seuil `0.35`. Ce seuil est heuristique et documenté
 comme tel.
 
+### Diagnostic des échecs fournisseur
+
+Les résultats d’expérience conservent `error_type`, `validation_stage`,
+`invalid_fields`, `diagnostic_code`, `finish_reason`, `content_characters` et
+`max_output_tokens`. Un `AI_INVALID_RESPONSE` indique désormais si l’échec vient
+du schéma (`schema`) ou du domaine (`domain`) et quels champs sont concernés,
+sans exposer les valeurs, le prompt ni la réponse brute.
+
 ## LLM-as-a-Judge
 
 Le juge est **désactivé par défaut**. Il nécessite `--judge` et

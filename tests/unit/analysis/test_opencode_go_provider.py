@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import json
+import logging
 from collections.abc import Mapping
 from dataclasses import replace
+from pathlib import Path
 from typing import Any
 
 import httpx2
@@ -22,6 +24,7 @@ from architecture_guardian.infrastructure.ai import (
     OpenCodeGoArchitectureAnalysisProvider,
     OpenCodeGoConfig,
 )
+from architecture_guardian.infrastructure.ai import opencode_go as provider_module
 from architecture_guardian.infrastructure.ai.http import HttpResponse
 from tests.unit.analysis.helpers import evaluation_report
 
@@ -490,3 +493,254 @@ async def test_usage_absent_leaves_token_metadata_none() -> None:
     assert report.metadata.finish_reason == "stop"
     assert report.metadata.content_characters == len(_content())
     assert report.metadata.reasoning_characters == 1
+
+
+async def _run_payload(payload: dict[str, Any]) -> Any:
+    transport = FakeTransport(HttpResponse(200, _body(_content(payload))))
+    provider = OpenCodeGoArchitectureAnalysisProvider(_config(), transport=transport)
+    return await provider.analyze(_request())
+
+
+def _diagnostic_record(caplog: pytest.LogCaptureFixture) -> logging.LogRecord:
+    return next(
+        record for record in caplog.records if getattr(record, "diagnostic_code", None) is not None
+    )
+
+
+async def test_domain_evidence_without_rule_id_reports_structured_diagnostic(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    payload = _valid_payload()
+    payload["risks"][0]["evidence"][0]["source"] = "M3_RULE_RESULT"
+    payload["risks"][0]["evidence"][0]["rule_id"] = None
+
+    with caplog.at_level(logging.WARNING, logger=provider_module.__name__):
+        report = await _run_payload(payload)
+
+    assert report.error_code is AnalysisErrorCode.AI_INVALID_RESPONSE
+    assert report.error_message is not None
+    assert "DOMAIN_EVIDENCE_M3_RULE_ID_REQUIRED" in report.error_message
+    assert "evidence.rule_id" in report.error_message
+    record = _diagnostic_record(caplog).__dict__
+    assert record["provider"] == "opencode_go"
+    assert record["model"] == "deepseek-v4.1-flash"
+    assert record["validation_stage"] == "domain"
+    assert record["error_code"] == "AI_INVALID_RESPONSE"
+    assert record["invalid_fields"] == ["evidence.rule_id"]
+    assert record["attempts"] == 1
+    assert record["response_bytes"] > 0
+    assert record["finish_reason"] == "stop"
+
+
+async def test_domain_model_observation_without_reference_reports_diagnostic() -> None:
+    payload = _valid_payload()
+    evidence = payload["risks"][0]["evidence"][0]
+    evidence["source"] = "MODEL_OBSERVATION"
+    evidence["element_id"] = None
+    evidence["relationship_id"] = None
+    evidence["rule_id"] = None
+
+    report = await _run_payload(payload)
+
+    assert report.error_message is not None
+    assert "DOMAIN_EVIDENCE_MODEL_REFERENCE_REQUIRED" in report.error_message
+
+
+async def test_duplicate_ids_report_domain_diagnostic() -> None:
+    payload = _valid_payload()
+    payload["risks"].append(dict(payload["risks"][0]))
+
+    report = await _run_payload(payload)
+
+    assert report.error_message is not None
+    assert "DOMAIN_DUPLICATE_ID" in report.error_message
+
+
+async def test_whitespace_only_field_reports_domain_diagnostic() -> None:
+    payload = _valid_payload()
+    payload["summary"] = "   "
+
+    report = await _run_payload(payload)
+
+    assert report.error_message is not None
+    assert "DOMAIN_EMPTY_FIELD" in report.error_message
+
+
+async def test_schema_missing_field_reports_path() -> None:
+    payload = _valid_payload()
+    del payload["summary"]
+
+    report = await _run_payload(payload)
+
+    assert report.error_message is not None
+    assert "SCHEMA_MISSING_FIELD" in report.error_message
+    assert "summary" in report.error_message
+
+
+async def test_schema_unknown_field_reports_path() -> None:
+    payload = _valid_payload()
+    payload["risks"][0]["grounded"] = True
+
+    report = await _run_payload(payload)
+
+    assert report.error_message is not None
+    assert "SCHEMA_UNKNOWN_FIELD" in report.error_message
+    assert "risks[0].grounded" in report.error_message
+
+
+async def test_schema_invalid_enum_reports_path() -> None:
+    payload = _valid_payload()
+    payload["risks"][0]["severity"] = "URGENT"
+
+    report = await _run_payload(payload)
+
+    assert report.error_message is not None
+    assert "SCHEMA_INVALID_ENUM" in report.error_message
+    assert "risks[0].severity" in report.error_message
+
+
+async def test_schema_diagnostic_does_not_leak_invalid_value(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    payload = _valid_payload()
+    payload["risks"][0]["severity"] = "supersecret-value"
+
+    with caplog.at_level(logging.WARNING, logger=provider_module.__name__):
+        report = await _run_payload(payload)
+
+    assert report.error_message is not None
+    assert "supersecret-value" not in report.error_message
+    assert "supersecret-value" not in caplog.text
+
+
+def _capture_config(**overrides: Any) -> OpenCodeGoConfig:
+    values: dict[str, Any] = {
+        "environment": "development",
+        "capture_raw_response": True,
+        "raw_response_dir": Path("reports") / "diagnostics",
+        "raw_response_max_bytes": 10_000,
+    }
+    values.update(overrides)
+    return replace(_config(), **values)
+
+
+def _captured_files(root: Path) -> list[Path]:
+    return sorted((root / "reports" / "diagnostics").glob("*.txt"))
+
+
+async def test_raw_capture_writes_redacted_file_in_development(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    body = _body("Authorization: Bearer abcdefgh12345678")
+    provider = OpenCodeGoArchitectureAnalysisProvider(
+        _capture_config(),
+        transport=FakeTransport(HttpResponse(200, body)),
+    )
+
+    report = await provider.analyze(_request())
+
+    files = _captured_files(tmp_path)
+    assert len(files) == 1
+    content = files[0].read_text(encoding="utf-8")
+    assert "abcdefgh12345678" not in content
+    assert "provider=opencode_go" in content
+    assert "model=deepseek-v4.1-flash" in content
+    assert "environment=development" in content
+    assert "truncated=false" in content
+    assert report.error_message is not None
+    assert "abcdefgh12345678" not in report.error_message
+    assert "abcdefgh12345678" not in report.summary
+
+
+async def test_raw_capture_is_disabled_by_default(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    provider = OpenCodeGoArchitectureAnalysisProvider(
+        replace(_config(), environment="development", capture_raw_response=False),
+        transport=FakeTransport(HttpResponse(200, _body(_content()))),
+    )
+
+    await provider.analyze(_request())
+
+    assert _captured_files(tmp_path) == []
+
+
+async def test_raw_capture_is_refused_outside_development(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    provider = OpenCodeGoArchitectureAnalysisProvider(
+        _capture_config(environment="production"),
+        transport=FakeTransport(HttpResponse(200, _body(_content()))),
+    )
+
+    await provider.analyze(_request())
+
+    assert _captured_files(tmp_path) == []
+
+
+async def test_raw_capture_is_truncated(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    body = "x" * 500
+    provider = OpenCodeGoArchitectureAnalysisProvider(
+        _capture_config(raw_response_max_bytes=30),
+        transport=FakeTransport(HttpResponse(200, body)),
+    )
+
+    await provider.analyze(_request())
+
+    files = _captured_files(tmp_path)
+    assert len(files) == 1
+    content = files[0].read_text(encoding="utf-8")
+    assert "truncated=true" in content
+    captured_payload = content.split("---\n", 1)[1]
+    assert len(captured_payload) <= 30
+
+
+async def test_raw_capture_refuses_directory_outside_reports(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    provider = OpenCodeGoArchitectureAnalysisProvider(
+        _capture_config(raw_response_dir=tmp_path / "outside"),
+        transport=FakeTransport(HttpResponse(200, _body(_content()))),
+    )
+
+    with caplog.at_level(logging.WARNING, logger=provider_module.__name__):
+        await provider.analyze(_request())
+
+    assert _captured_files(tmp_path) == []
+    assert "outside reports" in caplog.text
+
+
+async def test_raw_capture_is_disabled_when_redaction_fails(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    monkeypatch.chdir(tmp_path)
+
+    def failing_redaction(value: str) -> str:
+        raise RuntimeError("redaction failed")
+
+    monkeypatch.setattr(provider_module, "redact_sensitive_data", failing_redaction)
+    provider = OpenCodeGoArchitectureAnalysisProvider(
+        _capture_config(),
+        transport=FakeTransport(HttpResponse(200, _body(_content()))),
+    )
+
+    with caplog.at_level(logging.WARNING, logger=provider_module.__name__):
+        await provider.analyze(_request())
+
+    assert _captured_files(tmp_path) == []
+    assert "capture failed" in caplog.text

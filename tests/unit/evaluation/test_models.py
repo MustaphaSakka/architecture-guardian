@@ -5,12 +5,22 @@ from __future__ import annotations
 import pytest
 
 from architecture_guardian.evaluation.models import (
+    CaseAnalysis,
     CaseResult,
     CaseStatus,
     DatasetCaseError,
     parse_dataset_case,
 )
-from tests.unit.evaluation.helpers import make_case, make_result, wrapped_case
+from architecture_guardian.infrastructure.reporting.serialization import (
+    analysis_report_payload,
+)
+from architecture_guardian.interfaces.mcp.schemas import AnalysisReportOutput
+from tests.unit.evaluation.helpers import (
+    make_case,
+    make_provider_failure_report,
+    make_result,
+    wrapped_case,
+)
 
 
 def test_parse_dataset_case_accepts_double_wrapping() -> None:
@@ -52,6 +62,33 @@ def test_invalid_dataset_item_raises_typed_error() -> None:
         )
 
     assert error.value.code == "DATASET_INVALID_ITEM"
+
+
+def test_provider_failure_preserves_diagnostic_fields() -> None:
+    analysis = CaseAnalysis.from_report(make_provider_failure_report())
+
+    assert analysis.error_code == "AI_INVALID_RESPONSE"
+    assert analysis.error_type == "AI_INVALID_RESPONSE"
+    assert analysis.validation_stage == "domain"
+    assert analysis.invalid_fields == ("evidence.rule_id",)
+    assert analysis.diagnostic_code == "DOMAIN_EVIDENCE_M3_RULE_ID_REQUIRED"
+    assert analysis.finish_reason == "stop"
+    assert analysis.content_characters == 12_345
+    assert analysis.max_output_tokens == 16_000
+
+
+def test_diagnostic_trailer_keeps_rest_and_mcp_contracts_compatible() -> None:
+    report = make_provider_failure_report()
+
+    payload = analysis_report_payload(report)
+    output = AnalysisReportOutput.from_domain(report)
+
+    assert payload["error_code"] == "AI_INVALID_RESPONSE"
+    assert "diagnostic=" in str(payload["error_message"])
+    assert output.error_code is not None
+    assert output.error_code.value == "AI_INVALID_RESPONSE"
+    assert output.error_message is not None
+    assert "diagnostic=" in output.error_message
 
 
 def test_case_result_round_trips() -> None:

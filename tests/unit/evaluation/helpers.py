@@ -9,6 +9,7 @@ from types import SimpleNamespace
 from typing import Any
 
 from architecture_guardian.domain.analysis import (
+    AnalysisErrorCode,
     AnalysisMetadata,
     AnalysisSource,
     AnalysisStatus,
@@ -143,6 +144,32 @@ def make_report(
             output_tokens=5,
             total_tokens=15,
             context_characters=100,
+        ),
+    )
+
+
+def make_provider_failure_report() -> ArchitectureAnalysisReport:
+    return ArchitectureAnalysisReport(
+        status=AnalysisStatus.FAILED,
+        summary="La reponse du fournisseur IA contient des references ou des champs invalides.",
+        metadata=AnalysisMetadata(
+            provider="opencode_go",
+            model="deepseek-v4.1-flash",
+            prompt_version="m4-v1",
+            response_format="none",
+            duration_ms=84_742,
+            input_tokens=2_422,
+            output_tokens=7_365,
+            total_tokens=9_787,
+            finish_reason="stop",
+            content_characters=12_345,
+            max_output_tokens=16_000,
+        ),
+        error_code=AnalysisErrorCode.AI_INVALID_RESPONSE,
+        error_message=(
+            "La reponse du fournisseur IA contient des references ou des champs invalides. "
+            '[diagnostic={"code": "DOMAIN_EVIDENCE_M3_RULE_ID_REQUIRED", '
+            '"stage": "domain", "fields": ["evidence.rule_id"]}]'
         ),
     )
 

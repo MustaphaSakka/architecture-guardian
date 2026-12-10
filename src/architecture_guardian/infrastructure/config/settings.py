@@ -79,6 +79,9 @@ class Settings(BaseSettings):
     ai_max_properties_per_element: int = Field(default=50, gt=0)
     ai_response_format: AiResponseFormat = "none"
     ai_prompt_version: str = Field(default="m4-v1", min_length=1)
+    ai_capture_raw_response: bool = False
+    ai_raw_response_max_bytes: int = Field(default=65_536, gt=0)
+    ai_raw_response_dir: Path = Field(default=Path("reports") / "diagnostics")
     opencode_api_key: SecretStr | None = Field(
         default=None,
         validation_alias=AliasChoices("OPENCODE_API_KEY", "GUARDIAN_OPENCODE_API_KEY"),

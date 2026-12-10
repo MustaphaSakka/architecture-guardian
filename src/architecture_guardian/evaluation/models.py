@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 from enum import StrEnum
@@ -233,6 +235,7 @@ class CaseAnalysis:
     risks: tuple[ActualRisk, ...] = ()
     recommendations: tuple[ActualRecommendation, ...] = ()
     error_code: str | None = None
+    error_type: str | None = None
     grounding_warning_count: int = 0
     context_warnings: tuple[str, ...] = ()
     input_tokens: int | None = None
@@ -240,6 +243,12 @@ class CaseAnalysis:
     total_tokens: int | None = None
     reasoning_tokens: int | None = None
     context_characters: int = 0
+    finish_reason: str | None = None
+    content_characters: int | None = None
+    max_output_tokens: int | None = None
+    validation_stage: str | None = None
+    invalid_fields: tuple[str, ...] = ()
+    diagnostic_code: str | None = None
 
     def to_payload(self) -> dict[str, object]:
         return {
@@ -256,6 +265,7 @@ class CaseAnalysis:
                 recommendation.to_payload() for recommendation in self.recommendations
             ],
             "error_code": self.error_code,
+            "error_type": self.error_type,
             "grounding_warning_count": self.grounding_warning_count,
             "context_warnings": list(self.context_warnings),
             "input_tokens": self.input_tokens,
@@ -263,10 +273,17 @@ class CaseAnalysis:
             "total_tokens": self.total_tokens,
             "reasoning_tokens": self.reasoning_tokens,
             "context_characters": self.context_characters,
+            "finish_reason": self.finish_reason,
+            "content_characters": self.content_characters,
+            "max_output_tokens": self.max_output_tokens,
+            "validation_stage": self.validation_stage,
+            "invalid_fields": list(self.invalid_fields),
+            "diagnostic_code": self.diagnostic_code,
         }
 
     @classmethod
     def from_report(cls, report: ArchitectureAnalysisReport) -> CaseAnalysis:
+        diagnostic = parse_provider_diagnostic(report.error_message)
         return cls(
             status=report.status.value,
             provider=report.metadata.provider,
@@ -317,6 +334,7 @@ class CaseAnalysis:
                 for recommendation in report.recommendations
             ),
             error_code=report.error_code.value if report.error_code is not None else None,
+            error_type=report.error_code.value if report.error_code is not None else None,
             grounding_warning_count=len(report.grounding_warnings),
             context_warnings=report.context_warnings,
             input_tokens=report.metadata.input_tokens,
@@ -324,6 +342,12 @@ class CaseAnalysis:
             total_tokens=report.metadata.total_tokens,
             reasoning_tokens=report.metadata.reasoning_tokens,
             context_characters=report.metadata.context_characters,
+            finish_reason=report.metadata.finish_reason,
+            content_characters=report.metadata.content_characters,
+            max_output_tokens=report.metadata.max_output_tokens,
+            validation_stage=diagnostic.stage if diagnostic is not None else None,
+            invalid_fields=diagnostic.fields if diagnostic is not None else (),
+            diagnostic_code=diagnostic.code if diagnostic is not None else None,
         )
 
     @classmethod
@@ -353,6 +377,7 @@ class CaseAnalysis:
             if isinstance(recommendations, list)
             else (),
             error_code=_optional_str(data.get("error_code")),
+            error_type=_optional_str(data.get("error_type")),
             grounding_warning_count=_as_int(
                 data.get("grounding_warning_count"),
                 0,
@@ -363,6 +388,12 @@ class CaseAnalysis:
             total_tokens=_optional_int(data.get("total_tokens")),
             reasoning_tokens=_optional_int(data.get("reasoning_tokens")),
             context_characters=_as_int(data.get("context_characters"), 0),
+            finish_reason=_optional_str(data.get("finish_reason")),
+            content_characters=_optional_int(data.get("content_characters")),
+            max_output_tokens=_optional_int(data.get("max_output_tokens")),
+            validation_stage=_optional_str(data.get("validation_stage")),
+            invalid_fields=_str_tuple(data.get("invalid_fields")),
+            diagnostic_code=_optional_str(data.get("diagnostic_code")),
         )
 
 
@@ -373,6 +404,12 @@ class CaseResult:
     duration_ms: int
     error_code: str | None = None
     error_type: str | None = None
+    finish_reason: str | None = None
+    content_characters: int | None = None
+    max_output_tokens: int | None = None
+    validation_stage: str | None = None
+    invalid_fields: tuple[str, ...] = ()
+    diagnostic_code: str | None = None
     analysis: CaseAnalysis | None = None
     warnings: tuple[str, ...] = ()
     dataset_errors: tuple[str, ...] = ()
@@ -384,6 +421,12 @@ class CaseResult:
             "duration_ms": self.duration_ms,
             "error_code": self.error_code,
             "error_type": self.error_type,
+            "finish_reason": self.finish_reason,
+            "content_characters": self.content_characters,
+            "max_output_tokens": self.max_output_tokens,
+            "validation_stage": self.validation_stage,
+            "invalid_fields": list(self.invalid_fields),
+            "diagnostic_code": self.diagnostic_code,
             "analysis": self.analysis.to_payload() if self.analysis is not None else None,
             "warnings": list(self.warnings),
             "dataset_errors": list(self.dataset_errors),
@@ -398,6 +441,12 @@ class CaseResult:
             duration_ms=_as_int(data.get("duration_ms"), 0),
             error_code=_optional_str(data.get("error_code")),
             error_type=_optional_str(data.get("error_type")),
+            finish_reason=_optional_str(data.get("finish_reason")),
+            content_characters=_optional_int(data.get("content_characters")),
+            max_output_tokens=_optional_int(data.get("max_output_tokens")),
+            validation_stage=_optional_str(data.get("validation_stage")),
+            invalid_fields=_str_tuple(data.get("invalid_fields")),
+            diagnostic_code=_optional_str(data.get("diagnostic_code")),
             analysis=(
                 CaseAnalysis.from_payload(raw_analysis)
                 if isinstance(raw_analysis, Mapping)
@@ -406,6 +455,38 @@ class CaseResult:
             warnings=_str_tuple(data.get("warnings")),
             dataset_errors=_str_tuple(data.get("dataset_errors")),
         )
+
+
+@dataclass(frozen=True, slots=True)
+class ProviderDiagnostic:
+    code: str
+    stage: str
+    fields: tuple[str, ...]
+
+
+_DIAGNOSTIC_PATTERN = re.compile(r"\[diagnostic=(\{.*\})\]\s*$")
+
+
+def parse_provider_diagnostic(error_message: str | None) -> ProviderDiagnostic | None:
+    """Extract the safe diagnostic trailer emitted by the AI provider."""
+    if not error_message:
+        return None
+    match = _DIAGNOSTIC_PATTERN.search(error_message)
+    if match is None:
+        return None
+    try:
+        data = json.loads(match.group(1))
+    except json.JSONDecodeError:
+        return None
+    if not isinstance(data, Mapping):
+        return None
+    code = data.get("code")
+    stage = data.get("stage")
+    raw_fields = data.get("fields")
+    if not isinstance(code, str) or not isinstance(stage, str):
+        return None
+    fields = _str_tuple(raw_fields)
+    return ProviderDiagnostic(code=code, stage=stage, fields=fields)
 
 
 def parse_dataset_case(
