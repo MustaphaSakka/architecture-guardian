@@ -1,43 +1,79 @@
-# CI/CD GitLab — M8 Lot 0
+# CI/CD GitHub Actions — M8 Lot 0
 
 ## Portée
 
-Le pipeline `.gitlab-ci.yml` couvre les contrôles déterministes et les builds.
-Il ne contient **aucun appel IA** et ne dépend ni de Langfuse ni d’OpenCode Go.
+Le workflow `.github/workflows/ci.yml` couvre les contrôles déterministes et les
+builds. Il ne contient **aucun appel IA** et ne dépend ni de Langfuse ni
+d’OpenCode Go.
 
-Les évaluations IA (smoke MR, full nightly, baseline et quality gates) sont
-prévues dans les lots suivants. Le stage `ai_eval` n’est pas encore déclaré.
+Les évaluations IA (smoke PR, full planifié, baseline et quality gates) sont
+prévues dans les lots suivants. Elles ne sont pas encore déclenchées par le
+workflow.
 
 Le runner d’évaluation expose déjà `--case-ids` et `--json-output` pour ces
-futurs jobs, sans être appelé par le pipeline actuel.
+futurs jobs.
 
-## Stages et jobs
+## Déclencheurs
 
-| Stage | Job | Rôle |
+- `push` sur `main` ;
+- `pull_request` vers `main` ;
+- `workflow_dispatch` pour un lancement manuel.
+
+Le workflow utilise `concurrency` avec annulation des exécutions obsolètes et
+`permissions: contents: read`. Aucune permission d’écriture n’est accordée.
+`pull_request_target` n’est pas utilisé.
+
+## Jobs
+
+| Job | Rôle | Dépendances |
 |---|---|---|
-| `quality` | `quality:python` | Ruff, format, mypy |
-| `quality` | `quality:frontend` | typecheck, lint, format check |
-| `test` | `test:python-unit` | tests unitaires Python |
-| `test` | `test:python-integration` | tests d’intégration avec Java 21 + WAR |
-| `test` | `test:frontend` | Vitest |
-| `build` | `build:frontend` | build Vite, artifact `frontend/dist/` |
-| `build` | `build:backend` | build Docker **manuel et optionnel** |
-| `deploy` | — | stage réservé, aucun job tant que l’environnement cible n’est pas connu |
+| `quality-python` | Ruff check, format check, mypy | — |
+| `quality-frontend` | typecheck, lint, format check | — |
+| `test-python-unit` | tests unitaires sans IA/Langfuse | — |
+| `test-python-integration` | tests d’intégration Java 21 + WAR | — |
+| `test-frontend` | Vitest | — |
+| `build-frontend` | build Vite, artifact `frontend-dist` | quality/test frontend |
+| `build-backend` | build Docker manuel, sans push | quality et tests Python |
+
+## Artifacts
+
+- `frontend-dist` : `frontend/dist/`, rétention 7 jours.
+- Aucun artifact de secret, de prompt ou de réponse IA.
+
+## Build backend optionnel
+
+Le build Docker n’est pas automatique. Il s’exécute uniquement via
+`workflow_dispatch` avec l’entrée `build_backend: true`, après les contrôles
+Python. Il construit `architecture-guardian:ci` localement et **ne pousse aucune
+image**. Aucun registry n’est requis.
 
 ## Prérequis
 
-- Runner GitLab avec executor Docker.
-- Accès réseau à PyPI, npm et au téléchargement du WAR Structurizr.
-- Java 21 pour `test:python-integration` (installé par le job).
-- Docker-in-Docker et un registry pour `build:backend` ; sans registry, le job
-  est ignoré par les règles et reste manuel.
-- Aucun secret n’est requis pour les jobs déterministes.
+- Runner GitHub Actions `ubuntu-latest`.
+- Réseau vers PyPI, npm et le téléchargement du WAR Structurizr.
+- Java 21 installé par le job d’intégration.
+- Docker disponible sur `ubuntu-latest` pour le build backend manuel.
 
 ## Variables
 
-Aucune variable IA/Langfuse n’est nécessaire en Lot 0. `GUARDIAN_AI_CAPTURE_RAW_RESPONSE`
-est forcé à `false` dans le pipeline. Les variables GitLab de commit, branche,
-pipeline et job sont lues par le runner d’évaluation lorsqu’elles existent.
+Le workflow force `GUARDIAN_AI_ENABLED=false`,
+`GUARDIAN_LANGFUSE_ENABLED=false` et
+`GUARDIAN_AI_CAPTURE_RAW_RESPONSE=false`. Aucun secret IA/Langfuse n’est requis
+pour les jobs déterministes.
+
+## Métadonnées CI
+
+Le runner d’évaluation lit, lorsqu’elles existent :
+
+| Champ JSON | Variable GitHub Actions |
+|---|---|
+| `commit_sha` | `GITHUB_SHA` |
+| `branch` | `GITHUB_HEAD_REF` puis `GITHUB_REF_NAME` |
+| `pipeline_id` | `GITHUB_RUN_ID` |
+| `job_id` | `GITHUB_JOB` |
+
+En local, ces champs restent nuls dans le JSON et vides dans les métadonnées de
+l’expérience Langfuse.
 
 ## Commandes locales équivalentes
 
@@ -64,14 +100,15 @@ npm run build
 
 ## Intégration Java et Structurizr
 
-`test:python-integration` installe `openjdk-21-jre-headless`, exécute
-`python scripts/install_structurizr.py` puis `pytest -m integration`. Le WAR est
-mis en cache sous `tools/structurizr/` ; il n’est jamais versionné.
+Le job `test-python-integration` installe `openjdk-21-jre-headless`, met en
+cache `tools/structurizr/`, exécute `python scripts/install_structurizr.py`
+puis `uv run pytest -m integration`. Le WAR n’est jamais versionné.
 
-## Limitations
+## Limites
 
-- Aucun runner/registry GitLab n’a été vérifié dans cet environnement.
-- Le job `build:backend` ne pousse pas l’image : la cible registry sera décidée
-  dans un lot ultérieur.
-- Aucun job de déploiement n’est défini.
-- Les jobs d’évaluation IA et les quality gates seront ajoutés aux lots 2-4.
+- Le workflow n’a pas été exécuté sur GitHub Actions dans cet environnement.
+- Les versions d’actions utilisées sont épinglées par tag majeur
+  (`actions/checkout@v4`, `actions/setup-python@v5`, `actions/setup-node@v4`,
+  `actions/cache@v4`, `actions/upload-artifact@v4`).
+- Aucun job de déploiement, de publication d’image ou d’évaluation IA n’est
+  défini.

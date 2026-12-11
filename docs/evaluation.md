@@ -51,9 +51,9 @@ compteurs et diagnostics par cas. Les métriques non calculables ont
 `value: null` et une `reason` explicite (`denominator_zero`, `judge_disabled`).
 Aucun secret, prompt ou réponse brute n’y figure.
 
-Métadonnées CI lues lorsqu’elles existent : `CI_COMMIT_SHA`,
-`CI_COMMIT_REF_NAME`, `CI_PIPELINE_ID`, `CI_JOB_ID`. En local, elles restent
-nulles ; l’exécution n’en dépend pas.
+Métadonnées GitHub Actions lues lorsqu’elles existent : `GITHUB_SHA`,
+`GITHUB_HEAD_REF` / `GITHUB_REF_NAME`, `GITHUB_RUN_ID`, `GITHUB_JOB`. En local,
+elles restent nulles ; l’exécution n’en dépend pas.
 
 ## Transformation du dataset
 

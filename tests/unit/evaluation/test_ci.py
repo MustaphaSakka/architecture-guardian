@@ -1,17 +1,17 @@
-"""Tests for optional GitLab CI metadata."""
+"""Tests for optional GitHub Actions CI metadata."""
 
 from __future__ import annotations
 
 from architecture_guardian.evaluation.ci import CIMetadata, read_ci_metadata
 
 
-def test_reads_gitlab_variables() -> None:
+def test_reads_github_actions_variables() -> None:
     metadata = read_ci_metadata(
         {
-            "CI_COMMIT_SHA": "abc123",
-            "CI_COMMIT_REF_NAME": "main",
-            "CI_PIPELINE_ID": "42",
-            "CI_JOB_ID": "43",
+            "GITHUB_SHA": "abc123",
+            "GITHUB_REF_NAME": "main",
+            "GITHUB_RUN_ID": "42",
+            "GITHUB_JOB": "quality-python",
         }
     )
 
@@ -19,12 +19,26 @@ def test_reads_gitlab_variables() -> None:
         commit_sha="abc123",
         branch="main",
         pipeline_id="42",
-        job_id="43",
+        job_id="quality-python",
     )
 
 
+def test_pull_request_branch_takes_priority_over_merge_ref() -> None:
+    metadata = read_ci_metadata(
+        {
+            "GITHUB_SHA": "abc123",
+            "GITHUB_HEAD_REF": "feature/ci",
+            "GITHUB_REF_NAME": "123/merge",
+            "GITHUB_RUN_ID": "42",
+            "GITHUB_JOB": "test-python-unit",
+        }
+    )
+
+    assert metadata.branch == "feature/ci"
+
+
 def test_missing_or_blank_variables_are_none() -> None:
-    metadata = read_ci_metadata({"CI_COMMIT_SHA": "  ", "CI_COMMIT_REF_NAME": ""})
+    metadata = read_ci_metadata({"GITHUB_SHA": "  ", "GITHUB_REF_NAME": ""})
 
     assert metadata.commit_sha is None
     assert metadata.branch is None
@@ -32,7 +46,7 @@ def test_missing_or_blank_variables_are_none() -> None:
     assert metadata.job_id is None
 
 
-def test_experiment_metadata_uses_empty_strings() -> None:
+def test_local_execution_has_empty_experiment_metadata() -> None:
     assert CIMetadata().as_experiment_metadata() == {
         "commit_sha": "",
         "branch": "",

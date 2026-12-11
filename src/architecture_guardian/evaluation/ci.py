@@ -1,4 +1,4 @@
-"""Optional CI metadata read from GitLab predefined variables."""
+"""Optional CI metadata read from GitHub Actions predefined variables."""
 
 from __future__ import annotations
 
@@ -24,12 +24,14 @@ class CIMetadata:
 
 
 def read_ci_metadata(environ: Mapping[str, str] | None = None) -> CIMetadata:
+    """Read GitHub Actions metadata, or return empty values when running locally."""
     values = os.environ if environ is None else environ
+    branch = _clean(values.get("GITHUB_HEAD_REF")) or _clean(values.get("GITHUB_REF_NAME"))
     return CIMetadata(
-        commit_sha=_clean(values.get("CI_COMMIT_SHA")),
-        branch=_clean(values.get("CI_COMMIT_REF_NAME")),
-        pipeline_id=_clean(values.get("CI_PIPELINE_ID")),
-        job_id=_clean(values.get("CI_JOB_ID")),
+        commit_sha=_clean(values.get("GITHUB_SHA")),
+        branch=branch,
+        pipeline_id=_clean(values.get("GITHUB_RUN_ID")),
+        job_id=_clean(values.get("GITHUB_JOB")),
     )
 
 

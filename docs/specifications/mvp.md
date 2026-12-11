@@ -19,7 +19,7 @@ Le MVP doit permettre à un architecte de :
 7. comparer deux modèles de manière déterministe (différé) ;
 8. utiliser les mêmes fonctionnalités via REST, MCP et CLI ;
 9. consulter et piloter le parcours via une interface web ;
-10. exécuter les contrôles dans GitLab CI/CD (planifié, M8).
+10. exécuter les contrôles dans GitHub Actions (Lots 0/1 livrés, M8).
 
 ### Hors périmètre
 
@@ -154,15 +154,15 @@ Le MVP doit permettre à un architecte de :
 - Aucune IA, aucune analyse sémantique.
 - Cas d'utilisation unique réutilisé par REST, MCP et CLI.
 
-### F9 — GitLab CI/CD
+### F9 — GitHub Actions CI/CD
 
-**Statut : planifié (M8), non implémenté.**
+**Statut : Lots 0 et 1 livrés au M8 ; exécution GitHub Actions à confirmer.**
 
-- Lint, tests, validation, rapport.
-- Analyse IA optionnelle.
-- Artifacts JSON/Markdown.
-- Quality gate.
-- Aucun secret dans les logs ou artifacts.
+- Lint, tests, validation, build frontend.
+- Build backend Docker manuel optionnel, sans publication.
+- Artifact `frontend-dist`.
+- Évaluations IA et quality gates IA prévus dans les lots suivants.
+- Aucun secret requis pour les jobs déterministes.
 - Validation locale possible avant l'intégration distante.
 
 ### F10 — Interface web
@@ -625,7 +625,7 @@ Sections obligatoires :
 | Quality gate | `CRITICAL` + `HIGH` bloquants dans la politique projet | **Validé** | Implémenté et testé au M3 |
 | Docker backend | Image Python 3.13 + JRE 21 + war + règles + CLI + MCP | **Validé** | Image construite, lancée et testée aux M2/M3/M4/M5/M6/M7 |
 | Docker frontend | Build Vite multi-stage + Nginx 1.27 | **Validé techniquement** | Image construite et intégrée à l'API au M7 |
-| GitLab CI | Pipeline complète | **Planifié** | Runner/registry à confirmer au M8 ; ne bloque pas M1-M7 |
+| GitHub Actions | Workflow qualité/tests/build | **Lots 0/1 livrés** | Exécution GitHub à confirmer ; ne bloque pas M1-M7 |
 | Règles YAML enrichies | Métadonnées complètes | **Validé** | Demande explicite |
 | IA opt-in | Désactivée par défaut | **Validé** | Implémenté au M4 |
 | Appel direct sans agent | MVP | **Validé** | HTTP Chat Completions, sans framework d'agents |
@@ -653,7 +653,7 @@ Sections obligatoires :
 | 5 | Obtenir une analyse qualitative via OpenCode Go / DeepSeek, ou le mock | M4 |
 | 6 | Obtenir un rapport consolidé JSON/Markdown | M6 |
 | 7 | Exécuter le chargement, l'évaluation et l'analyse via MCP | M5 |
-| 8 | Exécuter les contrôles déterministes dans GitLab CI/CD | M8 — planifié |
+| 8 | Exécuter les contrôles déterministes dans GitHub Actions | M8 — Lots 0/1 livrés |
 | 9 | Lancer l'ensemble localement avec une documentation claire | M1 → M7 — satisfait |
 | 10 | Exécuter tous les tests sans API externe | M1 → M7 — satisfait |
 | 11 | Comparer deux modèles de manière déterministe | Différé |

@@ -2,7 +2,8 @@
 
 > **Statut au 04/12/2026 :** M0 à M6 terminés et validés. **M7 réalisé et validé
 > techniquement ; validation utilisateur finale en attente.** Le test live OpenCode Go n'a
-> pas été exécuté faute de clé. M8 (GitLab CI/CD) et M9 (Terraform/AWS) sont planifiés.
+> pas été exécuté faute de clé. M8 (GitHub Actions CI/CD) a ses Lots 0 et 1 livrés ;
+M9 (Terraform/AWS) est planifié.
 >
 > Chaque milestone doit être validé avant de passer au suivant. Claude Code ne doit pas
 > anticiper un milestone ultérieur sans demande explicite.
@@ -19,7 +20,7 @@
 | M5 — Serveur MCP | **Terminé et validé** | stdio, client MCP réel |
 | M6 — REST, CLI, reporting | **Terminé et validé** | Contrat JSON 1.0, Markdown, tests ; 1.1 additif au M7 |
 | M7 — Interface web | **Validé techniquement ; validation utilisateur en attente** | Vue 3, tests, build, Nginx |
-| M8 — GitLab CI/CD | **Planifié** | Runner/registry à confirmer |
+| M8 — GitHub Actions CI/CD | **Lots 0/1 livrés ; validation GitHub en attente** | Workflow qualité/tests/build, JSON d'évaluation |
 | M9 — Terraform/AWS | **Planifié** | Aucun code livré |
 
 ---
@@ -91,7 +92,7 @@
 - Aucun secret dans les logs.
 - Aucun développement hors périmètre M1.
 
-**Dépendances :** installation de Python 3.13 et `uv`. Aucun runner GitLab n'est requis pour M1. Docker n'est pas requis par les critères M1 ; l'image applicative est reportée au M2 (daemon arrêté).
+**Dépendances :** installation de Python 3.13 et `uv`. Aucun runner CI externe n'est requis pour M1. Docker n'est pas requis par les critères M1 ; l'image applicative est reportée au M2 (daemon arrêté).
 
 ---
 
@@ -367,42 +368,40 @@ Le test live OpenCode Go reste une vérification optionnelle non exécutée faut
 
 ---
 
-### M8 — GitLab CI/CD
+### M8 — GitHub Actions CI/CD
 
-**Statut : planifié. Aucun pipeline n'est livré à ce stade.**
+**Statut : Lots 0 et 1 livrés ; workflow non exécuté sur GitHub Actions.**
 
-**Objectif :** automatiser les contrôles et publier les rapports.
+**Objectif :** automatiser les contrôles, les tests, les builds et préparer
+l'évaluation continue du moteur IA.
 
-**Livrables :**
+**Livrables réalisés :**
 
-- `.gitlab-ci.yml`.
-- Stages :
-  - lint ;
-  - test ;
-  - validate_architecture ;
-  - analyze_architecture (optionnel) ;
-  - generate_report.
-- Image Docker épinglée ou installation reproductible de Structurizr.
-- Artifacts JSON/Markdown.
-- Quality gate : `CRITICAL` bloquant, `HIGH` configurable.
-- Analyse IA optionnelle via variable CI.
-- Documentation de la pipeline et des variables.
+- `.github/workflows/ci.yml`.
+- Jobs `quality-python`, `quality-frontend`, `test-python-unit`,
+  `test-python-integration`, `test-frontend`, `build-frontend`.
+- Build backend Docker manuel via `workflow_dispatch`, sans publication.
+- Java 21 + WAR Structurizr pour les tests d'intégration.
+- Artifact `frontend-dist`.
+- CLI d'évaluation : `--case-ids`, `--json-output`, métadonnées GitHub Actions.
+- Documentation `docs/ci.md`.
+
+**Lots suivants :**
+
+- baseline versionnée et comparateur de métriques ;
+- smoke d'évaluation IA sur pull request ;
+- full planifié et publication des rapports ;
+- quality gates IA ;
+- juge LLM optionnel.
 
 **Tests :**
 
-- Pipeline locale ou simulation avec la CLI du projet.
-- Exécution sans clé API pour les contrôles déterministes.
-- Vérification des artifacts.
-- Vérification de l'absence de secrets.
+- Validation YAML locale et commandes locales.
+- Exécution GitHub Actions réelle à confirmer.
+- Absence de secrets dans les jobs déterministes.
 
-**Critère de sortie :**
-
-- Une Merge Request peut exécuter les contrôles déterministes.
-- Les rapports sont publiés en artifacts.
-- L'analyse IA n'est jamais obligatoire.
-- Les secrets sont masqués.
-
-**Dépendances :** runner/registry GitLab. En attendant, la validation locale reste la référence.
+**Dépendances :** runners GitHub-hosted. La validation locale reste la référence
+tant que le workflow n'a pas été exécuté sur GitHub.
 
 ---
 
@@ -457,7 +456,7 @@ Ces évolutions ne doivent pas être anticipées par du code ou des dépendances
 | Prompt injection | Comportement inattendu | Données non fiables, nonce, aucun outil, sortie structurée |
 | Coût IA | Budget | IA opt-in, mock en test, un smoke test contrôlé |
 | Endpoint OpenCode Go / `response_format` non vérifiés | Intégration live incertaine | Test `live_ai` explicite ; URL configurable ; JSON + Pydantic strict par défaut |
-| Runner GitLab indisponible | M8 non exécutable | Validation locale, pipeline prête à brancher |
+| Runner GitHub Actions indisponible | M8 non exécutable | Validation locale, workflow prêt à exécuter |
 | Docker daemon arrêté | M8 (CI) bloqué | Démarrer Docker Desktop ; images M2–M7 déjà construites et testées |
 | Validation utilisateur M7 incomplète | M8 ne doit pas démarrer | Attendre la validation explicite ; ne pas présenter M7 comme validée par l'utilisateur |
 | Accessibilité seulement automatisée | Non-conformité RGAA possible | Compléter par un audit manuel contrastes, zoom/reflow et lecteur d'écran |

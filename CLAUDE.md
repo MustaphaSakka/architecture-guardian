@@ -33,7 +33,7 @@ Architecture Guardian est un assistant de gouvernance architecturale :
 4. produire un rapport traçable ;
 5. fournir une analyse qualitative optionnelle via OpenCode Go et DeepSeek V4.1 Flash ;
 6. exposer les mêmes fonctionnalités via REST, MCP et CLI ;
-7. intégrer les contrôles dans GitLab CI/CD.
+7. intégrer les contrôles dans GitHub Actions.
 
 ### Principes non négociables
 
@@ -433,7 +433,7 @@ Ne jamais inventer une commande ou la présenter comme opérationnelle avant de 
 | **M5** | Serveur MCP stdio (load/evaluate/analyze) — réalisé, testé et validé ; comparaison différée |
 | **M6** | API REST, CLI et reporting JSON/Markdown — réalisé, testé et validé |
 | **M7** | Interface Web Vue.js 3 + TypeScript — réalisée et testée (frontend, build, Docker Nginx) ; validation utilisateur en attente |
-| **M8** | GitLab CI/CD, artifacts et quality gates |
+| **M8** | GitHub Actions CI/CD, artifacts et quality gates — Lots 0/1 livrés |
 | **M9** | Terraform et infrastructure AWS |
 
 ### Hors MVP
@@ -499,7 +499,7 @@ Pendant l'implémentation :
 | Conditions et limites d'usage OpenCode Go | À vérifier avant usage déployé | Consulter les termes, quotas et rétention du fournisseur |
 | Annotation `openWorldHint` de `analyze_architecture` | `False` par politique M5, alors que l'IA activée effectue un appel externe | Réévaluer avant activation IA en production ; décision utilisateur requise |
 | Modèle, effort et budget | Modèle initial choisi (`deepseek-v4.1-flash`) ; effort non envoyé | Benchmark qualité/latence/coût sur analyse live |
-| Disponibilité d'un runner/registry GitLab | En attente | Confirmer avant M8 ; ne bloque pas M1-M7 |
+| Exécution réelle du workflow GitHub Actions | En attente | Confirmer sur GitHub ; ne bloque pas les lots locaux |
 | Authentification de l'API REST | Hors M6 | À décider avant toute exposition réseau non locale |
 | Rapport HTML dérivé | Différé (ADR-009 amendé par ADR-012) | Markdown livré au M6 ; HTML à étudier ultérieurement |
 | Politique de licence | Validée : Apache License 2.0 | `LICENSE` ajouté ; confirmer le titulaire exact (personne physique ou entité) avant publication |

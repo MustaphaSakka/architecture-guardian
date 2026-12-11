@@ -17,7 +17,7 @@
 - Fournir une analyse qualitative optionnelle via OpenCode Go et DeepSeek V4.1 Flash, sans jamais remplacer les contrôles déterministes.
 - Exposer les mêmes cas d'utilisation via REST, MCP et CLI.
 - Fournir une interface web de consultation et de pilotage, consommant uniquement l'API REST.
-- Intégrer les contrôles dans GitLab CI/CD (M8, planifié).
+- Intégrer les contrôles dans GitHub Actions (M8, Lots 0/1 livrés).
 
 ### Contraintes
 
@@ -42,18 +42,19 @@ C4Context
 
   System_Ext(structurizr, "Structurizr", "Outil officiel : validation du DSL et export JSON")
   System_Ext(opencode, "API OpenCode Go", "Analyse qualitative optionnelle via DeepSeek V4.1 Flash")
-  System_Ext(gitlab, "GitLab CI", "Exécution automatisée des contrôles et publication des rapports")
+  System_Ext(github_actions, "GitHub Actions", "Exécution automatisée des contrôles et publication des rapports")
 
   Rel(architect, guardian, "Utilise via l'interface web, REST, MCP ou CLI")
   Rel(mcp_client, guardian, "Appelle les outils MCP en lecture seule")
   Rel(guardian, structurizr, "Valide le DSL et exporte le workspace en JSON")
   Rel(guardian, opencode, "Appel Chat Completions unique, uniquement si l'IA est activée")
-  Rel(gitlab, guardian, "Exécute validate, analyze et report (M8, planifié)")
+  Rel(github_actions, guardian, "Exécute les contrôles et les rapports (M8, Lots 0/1)")
 ```
 
-**État réel :** l'interface web, REST, MCP et CLI sont livrés. L'intégration GitLab CI/CD
-reste planifiée (M8). L'appel OpenCode Go est implémenté mais n'a pas été validé en live ;
-le mode mock est la référence reproductible.
+**État réel :** l'interface web, REST, MCP et CLI sont livrés. Les Lots 0 et 1
+de l'intégration GitHub Actions sont livrés (M8) ; le workflow n'a pas encore
+été exécuté sur GitHub. L'appel OpenCode Go est implémenté mais n'a pas été
+validé en live ; le mode mock est la référence reproductible.
 
 ---
 
@@ -573,13 +574,12 @@ Le détail figure dans `.env.example`. Aucune valeur secrète n'est documentée 
 
 ### CI/CD
 
-- Pipeline GitLab **planifiée au M8** : build optionnel, lint, test, validate_architecture,
-  analyze_architecture optionnel, generate_report.
-- Contrôles déterministes sans clé API.
-- Analyse IA uniquement si activée explicitement.
-- Artifacts prévus : rapports JSON/Markdown.
-- Quality gate par défaut : `CRITICAL` ; `HIGH` configurable.
-- Aucun runner GitLab n'est encore confirmé ; la validation locale reste la référence.
+- Workflow GitHub Actions **Lots 0/1 livrés** : quality, tests, build frontend,
+  build backend Docker manuel optionnel.
+- Contrôles déterministes sans clé API ni Langfuse.
+- Artifact `frontend-dist` ; rapports JSON d'évaluation préparés pour les lots suivants.
+- Aucune évaluation IA, aucun quality gate IA et aucun déploiement dans le workflow actuel.
+- Aucune exécution GitHub Actions réelle n'a encore été confirmée ; la validation locale reste la référence.
 
 ---
 
@@ -653,7 +653,7 @@ contient aucun calcul de conformité.
 - L'interface web M7 est validée techniquement (typecheck, lint, format, tests, build,
   intégration Nginx) ; sa validation utilisateur finale est en attente.
 - Les tests axe-core sont automatisés ; un audit RGAA manuel reste nécessaire.
-- La disponibilité d'un runner GitLab reste à confirmer ; elle ne bloque pas M1-M7.
+- L'exécution réelle du workflow GitHub Actions reste à confirmer ; elle ne bloque pas M1-M7.
 
 ---
 

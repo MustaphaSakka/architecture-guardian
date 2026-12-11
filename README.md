@@ -54,7 +54,7 @@ Le modèle d'architecture versionné dans Git est la **source de vérité**. L'I
 | 6 | Serveur MCP | Outils lecture/analyse réutilisant les cas d'utilisation | **Implémenté et validé** (M5, stdio) |
 | 7 | API REST et CLI | Exposition des mêmes cas d'utilisation, sans logique métier dupliquée | **Implémenté et validé** (M6) |
 | 8 | Interface web | Consultation et pilotage via Vue.js 3, REST uniquement | **Implémenté et validé techniquement** ; validation utilisateur en attente (M7) |
-| 9 | GitLab CI/CD | Lint, tests, validation, rapport et quality gates | **Planifié** (M8) |
+| 9 | GitHub Actions CI/CD | Lint, tests, validation, rapport et quality gates | **Lot 0/1 livrés** ; validation GitHub en attente (M8) |
 
 Une fonctionnalité est indiquée **validée** uniquement lorsqu'elle a été exécutée et vérifiée. Une fonctionnalité planifiée n'est jamais présentée comme disponible.
 
@@ -212,7 +212,7 @@ Versions vérifiées sur PyPI et la documentation officielle le **29/11/2026**. 
 | Client de test | httpx2 2.16.2 | **Validé** |
 | Qualité | Ruff 0.17.6, MyPy 2.4.1 | **Validé** (M1 à M6) ; frontend M7 : typecheck, ESLint, Prettier |
 | Conteneurisation | Docker — backend Python 3.13 + JRE 21 + WAR + MCP + CLI ; web Nginx | **Validé** (M2 à M7) |
-| CI/CD | GitLab CI | **Planifié** (M8 ; runner/registry à confirmer) |
+| CI/CD | GitHub Actions | **Lot 0/1 livrés** (M8) ; build backend optionnel, exécution GitHub à vérifier |
 | Comparaison | Diff déterministe + `/compare` REST/MCP/CLI | **Différé** ; non implémenté |
 
 ---
@@ -233,7 +233,7 @@ Versions vérifiées sur PyPI et la documentation officielle le **29/11/2026**. 
 | [docs/reporting.md](docs/reporting.md) | Contrat JSON, rendu Markdown, séparation M3/M4 |
 | [docs/frontend.md](docs/frontend.md) | Interface web M7, routes, état, reporting, tests et Docker |
 | [docs/evaluation.md](docs/evaluation.md) | Évaluation automatisée de M4 avec Langfuse Datasets |
-| [docs/ci.md](docs/ci.md) | Pipeline GitLab CI/CD, contrôles déterministes et prérequis |
+| [docs/ci.md](docs/ci.md) | Workflow GitHub Actions, contrôles déterministes et prérequis |
 | [docs/roadmap.md](docs/roadmap.md) | Roadmap M0 à M9 et évolutions hors MVP |
 | [docs/decisions/](docs/decisions/) | Architecture Decision Records, dont [ADR-013 — interface web M7](docs/decisions/ADR-013-interface-web-m7.md) et [ADR-015 — évaluation Langfuse](docs/decisions/ADR-015-evaluation-langfuse-datasets.md) |
 
@@ -578,7 +578,7 @@ Sans ces variables, il est ignoré. Aucun test unitaire n'appelle le réseau.
 | `docker build -t architecture-guardian:m7-backend .` | M7 | **Testé** |
 | Intégration Nginx + API (Docker) | M7 | **Testée** (health, SPA, load 1.1, M3 PASS, M4 mock, 404 problem+json) |
 | Interface Web Vue.js 3 + TypeScript | M7 | **Validée techniquement** ; validation utilisateur en attente |
-| GitLab CI/CD | M8 | À venir |
+| GitHub Actions CI/CD | M8 | Lot 0/1 livrés ; validation GitHub en attente |
 | Terraform / AWS | M9 | À venir |
 
 ---
@@ -595,7 +595,7 @@ Sans ces variables, il est ignoré. Aucun test unitaire n'appelle le réseau.
 | **M5** | Serveur MCP stdio (load/evaluate/analyze) — terminé et validé ; comparaison différée |
 | **M6** | API REST, CLI et reporting JSON/Markdown — terminé et validé |
 | **M7** | Interface Web Vue.js 3 + TypeScript — réalisée et validée techniquement ; validation utilisateur en attente |
-| **M8** | GitLab CI/CD, artifacts et quality gates — planifié |
+| **M8** | GitHub Actions CI/CD, artifacts et quality gates — Lots 0/1 livrés |
 | **M9** | Terraform et infrastructure AWS — planifié |
 
 Chaque milestone est validé avant de passer au suivant. Voir [docs/roadmap.md](docs/roadmap.md).
@@ -649,7 +649,7 @@ hors périmètre à ce stade.
 - Le format lisible est Markdown ; le HTML dérivé prévu par ADR-009 est différé et ADR-009 est amendé par ADR-012.
 - L'analyse IA est consultative et non exhaustive ; elle ne remplace jamais M3 ni une revue humaine.
 - Aucun historique d'analyse n'est conservé, ni côté backend ni côté frontend : un rechargement de page réinitialise la session.
-- La pipeline GitLab CI/CD reste à mettre en place au M8 ; aucun runner n'est encore confirmé.
+- Le workflow GitHub Actions a ses Lots 0/1 livrés ; son exécution réelle sur GitHub reste à confirmer.
 - L'interface Web M7 est réalisée et validée techniquement, mais sa **validation utilisateur finale est en attente** ; Terraform/AWS reste planifié au M9.
 - L'interface web n'a ni authentification, ni comptes, ni rôles. Elle est destinée à un usage local ou à un réseau maîtrisé.
 - Les contrôles axe-core sont automatisés et ciblés ; un audit RGAA manuel (contrastes, zoom/reflow, lecteur d'écran) reste à effectuer.
